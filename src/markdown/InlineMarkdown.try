@@ -1,10 +1,10 @@
 namespace TrypSSG.Markdown;
 
-import "../html/Html.try";
-use TrypSSG.Html.Escape;
+import "../html/H.try";
+use TrypSSG.Html.H;
 
-// Converts inline Markdown (code, emphasis, links, images) to HTML.
-// All plain text is escaped; raw HTML in the source is not passed through.
+// Parses inline Markdown (code, emphasis, links, images) into HTML Element/Text nodes.
+// All plain text lives in Text nodes and is escaped automatically during render().
 class InlineMarkdown {
     // Characters of a string as a list (UTF-8 aware).
     static fn chars(text) {
@@ -78,7 +78,7 @@ class InlineMarkdown {
     }
 
     // Parses "(url "title")" starting at the "(" at index `open`.
-    // Returns [html attributes, index after ")"] or nil.
+    // Returns [safeUrl, title|nil, index after ")"] or nil.
     static fn parseDestination(chars, open) {
         let close = InlineMarkdown::findBalancedClose(chars, open);
         if (close < 0) { return nil; }
@@ -89,15 +89,13 @@ class InlineMarkdown {
             title = String.substring(inside, q + 2, String.length(inside) - q - 3);
             inside = String.trim(String.substring(inside, 0, q));
         }
-        let attrs = "";
-        if (title != nil) { attrs = " title=\"" + Escape::html(title) + "\""; }
-        return [InlineMarkdown::safeUrl(inside), attrs, close + 1];
+        return [InlineMarkdown::safeUrl(inside), title, close + 1];
     }
 
-    static fn render(text) {
+    static fn parse(text) {
         let chars = InlineMarkdown::chars(text);
         let n = List.length(chars);
-        let out = "";
+        let nodes = [];
         let i = 0;
 
         while (i < n) {
@@ -107,7 +105,7 @@ class InlineMarkdown {
 
             // Backslash escape of punctuation.
             if (ch == "\\" && next != nil && Regex.test("^[\\\\`*_\\[\\]()#+\\-.!~<>|]$", next)) {
-                out = out + Escape::html(next);
+                List.push(nodes, H::text(next));
                 i = i + 2;
                 continue;
             }
@@ -116,7 +114,7 @@ class InlineMarkdown {
             if (ch == "`") {
                 let j = InlineMarkdown::findClose(chars, i + 1, "`");
                 if (j > i + 1) {
-                    out = out + "<code>" + Escape::html(InlineMarkdown::slice(chars, i + 1, j)) + "</code>";
+                    List.push(nodes, H::code([], [H::text(InlineMarkdown::slice(chars, i + 1, j))]));
                     i = j + 1;
                     continue;
                 }
@@ -129,7 +127,9 @@ class InlineMarkdown {
                     let dest = InlineMarkdown::parseDestination(chars, close + 1);
                     if (dest != nil) {
                         let alt = InlineMarkdown::slice(chars, i + 2, close);
-                        out = out + "<img src=\"" + Escape::html(dest[0]) + "\" alt=\"" + Escape::html(alt) + "\"" + dest[1] + ">";
+                        let attrs = [["src", dest[0]], ["alt", alt]];
+                        if (dest[1] != nil) { List.push(attrs, ["title", dest[1]]); }
+                        List.push(nodes, H::img(attrs));
                         i = dest[2];
                         continue;
                     }
@@ -142,8 +142,10 @@ class InlineMarkdown {
                 if (close > 0 && close + 1 < n && chars[close + 1] == "(") {
                     let dest = InlineMarkdown::parseDestination(chars, close + 1);
                     if (dest != nil) {
-                        let label = InlineMarkdown::render(InlineMarkdown::slice(chars, i + 1, close));
-                        out = out + "<a href=\"" + Escape::html(dest[0]) + "\"" + dest[1] + ">" + label + "</a>";
+                        let attrs = [["href", dest[0]]];
+                        if (dest[1] != nil) { List.push(attrs, ["title", dest[1]]); }
+                        let labelNodes = InlineMarkdown::parse(InlineMarkdown::slice(chars, i + 1, close));
+                        List.push(nodes, H::a(attrs, labelNodes));
                         i = dest[2];
                         continue;
                     }
@@ -156,7 +158,7 @@ class InlineMarkdown {
                 if (close > 0) {
                     let target = InlineMarkdown::slice(chars, i + 1, close);
                     if (Regex.test("^https?://[^\\s]+$", target)) {
-                        out = out + "<a href=\"" + Escape::html(target) + "\">" + Escape::html(target) + "</a>";
+                        List.push(nodes, H::a([["href", target]], [H::text(target)]));
                         i = close + 1;
                         continue;
                     }
@@ -168,9 +170,9 @@ class InlineMarkdown {
                 let marker = ch + ch;
                 let close = InlineMarkdown::findClose(chars, i + 2, marker);
                 if (close > i + 2 && !(ch == "_" && InlineMarkdown::isWordChar(prev))) {
-                    let inner = InlineMarkdown::render(InlineMarkdown::slice(chars, i + 2, close));
+                    let innerNodes = InlineMarkdown::parse(InlineMarkdown::slice(chars, i + 2, close));
                     let tag = ch == "~" ? "del" : "strong";
-                    out = out + "<" + tag + ">" + inner + "</" + tag + ">";
+                    List.push(nodes, H::el(tag, [], innerNodes));
                     i = close + 2;
                     continue;
                 }
@@ -182,7 +184,8 @@ class InlineMarkdown {
                 let after = close > 0 && close + 1 < n ? chars[close + 1] : nil;
                 let intraword = ch == "_" && (InlineMarkdown::isWordChar(prev) || InlineMarkdown::isWordChar(after));
                 if (close > i + 1 && !intraword && chars[i + 1] != " ") {
-                    out = out + "<em>" + InlineMarkdown::render(InlineMarkdown::slice(chars, i + 1, close)) + "</em>";
+                    let innerNodes = InlineMarkdown::parse(InlineMarkdown::slice(chars, i + 1, close));
+                    List.push(nodes, H::em([], innerNodes));
                     i = close + 1;
                     continue;
                 }
@@ -193,8 +196,12 @@ class InlineMarkdown {
             while (i < n && !String.includes("\\\`![<*_~", chars[i])) {
                 i = i + 1;
             }
-            out = out + Escape::html(InlineMarkdown::slice(chars, start, i));
+            List.push(nodes, H::text(InlineMarkdown::slice(chars, start, i)));
         }
-        return out;
+        return nodes;
+    }
+
+    static fn render(text) {
+        return H::fragment(InlineMarkdown::parse(text)).render();
     }
 }
