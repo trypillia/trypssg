@@ -6,6 +6,8 @@
 
 *A static site generator written entirely in the Trypillia language.*
 
+[![TrypSSG CI Workflow](https://github.com/trypillia/trypssg/actions/workflows/ci.yml/badge.svg)](https://github.com/trypillia/trypssg/actions/workflows/ci.yml)
+[![Test Coverage](https://img.shields.io/codecov/c/github/trypillia/trypssg?label=Test%20Coverage&logo=codecov)](https://app.codecov.io/gh/trypillia/trypssg)
 [![License: CSSM Unlimited License v2.0](https://img.shields.io/badge/License-CSSM%20Unlimited%20License%20v2.0-blue.svg?logo=opensourceinitiative)](LICENSE)
 
 [Features](#features) · [Quick Start](#quick-start) · [Configuration](#configuration-trypssgjson) · [Contributing](#contributing)
