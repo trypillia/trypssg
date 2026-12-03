@@ -1,18 +1,17 @@
 namespace TrypSSG.Site;
 import "../core/Config.try";
 import "../core/Router.try";
-(fn() { import "LayoutRegistry.try"; })();
-// Compile heavy modules in separate bytecode chunks (8-bit closure indices).
-(fn() { import "../markdown/Markdown.try"; })();
-(fn() { import "../content/Frontmatter.try"; })();
+import "LayoutRegistry.try";
+import "../markdown/Markdown.try";
+import "../content/Frontmatter.try";
 import "../plugin/Hooks.try";
 import "../plugin/HeadingAnchors.try";
 import "../plugin/TocTransformer.try";
 import "../plugin/SyntaxHighlighter.try";
 import "../content/DataSource.try";
-(fn() { import "../core/BuildCache.try"; })();
-(fn() { import "../optimize/Minifier.try"; })();
-(fn() { import "Seo.try"; })();
+import "../core/BuildCache.try";
+import "../optimize/Minifier.try";
+import "Seo.try";
 use TrypSSG.Plugin.Hooks;
 use TrypSSG.Plugin.TransformerChain;
 use TrypSSG.Plugin.HeadingAnchors;
