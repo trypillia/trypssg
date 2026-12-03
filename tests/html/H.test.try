@@ -1,0 +1,20 @@
+import "../../src/html/H.try";
+use TrypSSG.Html.H;
+
+describe("H", fn() {
+    it("should build nested HTML trees with helper constructors", fn() {
+        let tree = H::nav([["aria-label", "Main"]], [
+            H::ul([], [
+                H::li([], [H::a([["href", "/"]], [H::text("Home")])])
+            ])
+        ]);
+        assertEq(tree.render(), "<nav aria-label=\"Main\"><ul><li><a href=\"/\">Home</a></li></ul></nav>");
+    });
+
+    it("should support void elements and raw nodes", fn() {
+        assertEq(H::meta([["charset", "utf-8"]]).render(), "<meta charset=\"utf-8\">");
+        assertEq(H::voidEl("link", [["rel", "stylesheet"], ["href", "/a.css"]]).render(),
+            "<link rel=\"stylesheet\" href=\"/a.css\">");
+        assertEq(H::raw("<em>ok</em>").render(), "<em>ok</em>");
+    });
+});
