@@ -22,7 +22,7 @@
 
 - **Content & Metadata:** Markdown (headings, GFM tables, lists, fenced code blocks, blockquotes, inline formatting) and Frontmatter in **YAML** (`---`), **TOML** (`+++`), and **JSON** (`{ ... }`) formats.
 - **File-based Routing:** Clean URLs (`content/guide/start.md` → `dist/guide/start/index.html`) with support for `slug`, `order`, and `draft`.
-- **HTML Object Tree & Components:** Declarative HTML generation built on Trypillia OOP (`Element`, `Text`, `H`) with automatic HTML escaping.
+- **AST HTML Object Tree & Components:** Full AST Markdown-to-HTML pipeline built on Trypillia OOP (`Element`, `Text`, `H`, `abstract class Component`) with automatic HTML escaping and pluggable layouts (`docs`, `page`, `blog`, or custom via `LayoutRegistry`).
 - **Navigation & Collections:** Nested sidebar tree, breadcrumbs, previous/next pagination, grouping by `tags` and `category`, and automatic tag archive pages (`dist/tags/<slug>/index.html`).
 - **Plugins & Transformers:**
   - `toc` — generates a table of contents from page headings;
@@ -70,6 +70,7 @@ All fields are optional:
   "outDir": "dist",
   "stylesheets": ["/style.css"],
   "plugins": ["toc", "heading-anchors", "highlight"],
+  "defaultLayout": "docs",
   "minify": false,
   "cache": true,
   "dataSources": [
@@ -111,21 +112,56 @@ tags = ["trypillia", "guide"]
 # Page content
 ```
 
+## Layouts & Components
+
+Pages pick their layout from Frontmatter (`layout: docs | page | blog`) or fall back to `defaultLayout` in `trypssg.json`:
+
+- `docs` — header, nested sidebar navigation, breadcrumbs, tags, table of contents, article, and prev/next pager;
+- `page` — clean standalone page without sidebar or pagination;
+- `blog` — article layout with `date`, `author`, tags, table of contents, and pager.
+
+Custom layouts and reusable partials can be built by subclassing `abstract class Component` and registering them with `LayoutRegistry`:
+
+```try
+class LandingLayout < Component {
+    let title;
+    fn init(title) { this.title = title; }
+    fn build() {
+        return H::main([], [H::h1([], [H::text(this.title)])]);
+    }
+}
+```
+
+## Testing
+
+Run the full unit and integration test suite with `trypillia-test`:
+
+```bash
+trypillia-test tests/
+```
+
+With LCOV coverage output:
+
+```bash
+trypillia-test --coverage --coverage-dir src/ tests/
+```
+
 ## Project Structure
 
 ```
 trypssg/
 +-- main.try            # CLI entry point (init, build, serve, dev)
 +-- tryp.json           # Trypillia package manifest
-\-- src/
-    +-- content/        # Frontmatter, DataSource (Markdown, JSON/API)
-    +-- core/           # Config, Router, BuildCache
-    +-- html/           # Html (DOM tree, escaping), H (tag helpers)
-    +-- markdown/       # Block and inline Markdown parsers
-    +-- optimize/       # Minifier (HTML, CSS)
-    +-- plugin/         # Hooks, Transformer, Toc, HeadingAnchors, SyntaxHighlighter
-    +-- site/           # Build, DevServer, DocLayout, Navigation, Collections, Seo, Initializer
-    \-- util/           # Fs, Shell, Slug
++-- src/
+|   +-- content/        # Frontmatter, DataSource (Markdown, JSON/API)
+|   +-- core/           # Config, Router, BuildCache
+|   +-- html/           # Html (AST tree, escaping), H (tag helpers), Component
+|   +-- markdown/       # Block and inline Markdown AST parsers
+|   +-- optimize/       # Minifier (HTML, CSS)
+|   +-- plugin/         # Hooks, Transformer, Toc, HeadingAnchors, SyntaxHighlighter
+|   +-- site/           # Build, DevServer, DocLayout, Layouts, LayoutRegistry, Navigation, Collections, Seo, Initializer
+|   \-- util/           # Fs, Shell, Slug
+\-- tests/              # Unit and integration test suites mirroring src/
 ```
 
 ## Contributing
