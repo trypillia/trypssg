@@ -1,18 +1,25 @@
 import "src/Build.try";
+import "src/Initializer.try";
+use TrypSSG.Site.Initializer;
 use TrypSSG.Site.Build;
 use TrypSSG.Core.Config;
 
 let args = OS.args();
-if (List.length(args) < 1 || List.length(args) > 2 || args[0] != "build") {
-    print("Usage: trypillia main.try build [site-directory]");
+if (List.length(args) < 1 || List.length(args) > 2 || (args[0] != "build" && args[0] != "init")) {
+    print("Usage: trypillia main.try <init|build> [site-directory]");
     OS.exit(1);
 }
 let root = List.length(args) == 2 ? args[1] : ".";
-let settings = Config::fromFile(root + "/trypssg.json", root);
-let error = settings["error"];
-if (error == nil) { error = Build::run(settings["config"]); }
+let error = nil;
+if (args[0] == "init") {
+    error = Initializer::run(root);
+} else {
+    let settings = Config::fromFile(root + "/trypssg.json", root);
+    error = settings["error"];
+    if (error == nil) { error = Build::run(settings["config"]); }
+}
 if (error != nil) {
     print(error);
     OS.exit(1);
 }
-print("Site built.");
+print(args[0] == "init" ? "Site initialized." : "Site built.");
