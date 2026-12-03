@@ -1,0 +1,27 @@
+import "../../src/site/Initializer.try";
+import "../../src/util/Fs.try";
+use TrypSSG.Site.Initializer;
+use TrypSSG.Util.Fs;
+
+describe("Initializer", fn() {
+    it("should reject empty directory path", fn() {
+        assert(Initializer::run("") != nil);
+    });
+
+    it("should scaffold a new site and refuse overwriting an existing one", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+        let site = tmp + "/new-site";
+
+        assertEq(Initializer::run(site), nil);
+        assertEq(Fs::isFile(site + "/trypssg.json"), true);
+        assertEq(Fs::isFile(site + "/content/index.md"), true);
+        assertEq(Fs::isDir(site + "/static"), true);
+
+        // Second init must fail without overwriting files.
+        Fs::write(site + "/content/index.md", "# Custom");
+        assert(Initializer::run(site) != nil);
+        assertEq(Fs::read(site + "/content/index.md"), "# Custom");
+
+        Fs::removeDir(tmp);
+    });
+});
