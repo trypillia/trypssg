@@ -1,15 +1,18 @@
 namespace TrypSSG.Site;
 import "Config.try";
 import "Router.try";
-import "DocLayout.try";
+fn loadDocLayout() { import "DocLayout.try"; }
+loadDocLayout();
 // Compile the Markdown module in its own bytecode chunk (8-bit closure indices).
 fn loadMarkdown() { import "Markdown.try"; }
 loadMarkdown();
-import "Frontmatter.try";
+fn loadFrontmatter() { import "Frontmatter.try"; }
+loadFrontmatter();
 import "Hooks.try";
 import "HeadingAnchors.try";
 import "TocTransformer.try";
-import "Seo.try";
+fn loadSeo() { import "Seo.try"; }
+loadSeo();
 use TrypSSG.Plugin.Hooks;
 use TrypSSG.Plugin.TransformerChain;
 use TrypSSG.Plugin.HeadingAnchors;
