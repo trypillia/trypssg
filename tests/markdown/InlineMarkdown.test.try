@@ -12,6 +12,17 @@ describe("InlineMarkdown", fn() {
         assertEq(InlineMarkdown::render("![Logo](/logo.png)"), "<img src=\"/logo.png\" alt=\"Logo\">");
     });
 
+    it("should parse inline syntax into typed Element and Text AST nodes", fn() {
+        let nodes = InlineMarkdown::parse("**bold** `x` [Docs](https://example.org)");
+        assertEq(nodes[0].nodeType, "element");
+        assertEq(nodes[0].tag, "strong");
+        assertEq(nodes[0].textContent(), "bold");
+        assertEq(nodes[2].tag, "code");
+        assertEq(nodes[2].textContent(), "x");
+        assertEq(nodes[4].tag, "a");
+        assertEq(nodes[4].getAttr("href"), "https://example.org");
+    });
+
     it("should escape raw HTML in plain text", fn() {
         assertEq(InlineMarkdown::render("a < b & c > d"), "a &lt; b &amp; c &gt; d");
     });
