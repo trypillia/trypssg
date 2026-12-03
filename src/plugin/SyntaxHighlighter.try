@@ -1,11 +1,12 @@
 namespace TrypSSG.Plugin;
 
 import "Transformer.try";
+import "../html/H.try";
 use TrypSSG.Plugin.Transformer;
+use TrypSSG.Html.H;
 
-// Highlights fenced code blocks (<pre><code class="language-...">) in place.
-// Supports Trypillia (try, trypillia), JSON (json), JavaScript (js, javascript),
-// and Shell (sh, bash). Operates directly on HTML-escaped code so entities stay valid.
+// Walks the HTML node tree, locates <pre><code class="language-..."> elements,
+// and replaces their raw Text children with typed <span class="hl-..."> nodes.
 class SyntaxHighlighter implements Transformer {
     static fn keywordsFor(lang) {
         if (lang == "try" || lang == "trypillia") {
@@ -63,11 +64,10 @@ class SyntaxHighlighter implements Transformer {
         return ch != "" && String.indexOf("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ch) >= 0;
     }
 
-    static fn span(kind, text) {
-        return "<span class=\"hl-" + kind + "\">" + text + "</span>";
+    static fn tokenNode(kind, text) {
+        return H::span([["class", "hl-" + kind]], [H::text(text)]);
     }
 
-    // Reads a line comment starting at index i up to (not including) newline.
     static fn scanToEol(code, n, start) {
         let i = start;
         while (i < n && String.substring(code, i, 1) != "\n") {
@@ -76,30 +76,7 @@ class SyntaxHighlighter implements Transformer {
         return i;
     }
 
-    // Reads an HTML-escaped double-quoted string (&quot;...&quot;) starting at i.
-    static fn scanDoubleString(code, n, start) {
-        let i = start + 6; // skip &quot;
-        while (i < n) {
-            let ch = String.substring(code, i, 1);
-            if (ch == "\\") {
-                if (i + 6 <= n && String.substring(code, i + 1, 6) == "&quot;") {
-                    i = i + 7;
-                } else {
-                    i = i + 2;
-                }
-                continue;
-            }
-            if (i + 6 <= n && String.substring(code, i, 6) == "&quot;") {
-                return i + 6;
-            }
-            if (ch == "\n") { return i; }
-            i = i + 1;
-        }
-        return n;
-    }
-
-    // Reads a single-quoted string ('...') starting at i.
-    static fn scanSingleString(code, n, start) {
+    static fn scanQuoted(code, n, start, quote) {
         let i = start + 1;
         while (i < n) {
             let ch = String.substring(code, i, 1);
@@ -107,82 +84,64 @@ class SyntaxHighlighter implements Transformer {
                 i = i + 2;
                 continue;
             }
-            if (ch == "'") { return i + 1; }
+            if (ch == quote) { return i + 1; }
             if (ch == "\n") { return i; }
             i = i + 1;
         }
         return n;
     }
 
-    static fn highlightCode(code, lang) {
+    // Tokenizes raw source code into a list of Element/Text nodes.
+    static fn tokenize(code, lang) {
         let keywords = SyntaxHighlighter::keywordsFor(lang);
-        if (keywords == nil) { return code; }
+        if (keywords == nil) { return nil; }
         let isShell = lang == "sh" || lang == "bash";
         let isJson = lang == "json";
 
-        let out = [];
+        let nodes = [];
+        let plain = "";
         let i = 0;
         let n = String.length(code);
+
         while (i < n) {
             let ch = String.substring(code, i, 1);
 
-            // Line comments: // for C-like/Trypillia, # for shell.
             if (!isJson && !isShell && ch == "/" && i + 1 < n && String.substring(code, i + 1, 1) == "/") {
+                if (plain != "") { List.push(nodes, H::text(plain)); plain = ""; }
                 let end = SyntaxHighlighter::scanToEol(code, n, i);
-                List.push(out, SyntaxHighlighter::span("cmt", String.substring(code, i, end - i)));
+                List.push(nodes, SyntaxHighlighter::tokenNode("cmt", String.substring(code, i, end - i)));
                 i = end;
                 continue;
             }
             if (isShell && ch == "#") {
+                if (plain != "") { List.push(nodes, H::text(plain)); plain = ""; }
                 let end = SyntaxHighlighter::scanToEol(code, n, i);
-                List.push(out, SyntaxHighlighter::span("cmt", String.substring(code, i, end - i)));
+                List.push(nodes, SyntaxHighlighter::tokenNode("cmt", String.substring(code, i, end - i)));
                 i = end;
                 continue;
             }
 
-            // Double-quoted strings (escaped as &quot; in Markdown code output).
-            if (ch == "&" && i + 6 <= n && String.substring(code, i, 6) == "&quot;") {
-                let end = SyntaxHighlighter::scanDoubleString(code, n, i);
-                List.push(out, SyntaxHighlighter::span("str", String.substring(code, i, end - i)));
+            if (ch == "\"" || (!isJson && ch == "'")) {
+                if (plain != "") { List.push(nodes, H::text(plain)); plain = ""; }
+                let end = SyntaxHighlighter::scanQuoted(code, n, i, ch);
+                List.push(nodes, SyntaxHighlighter::tokenNode("str", String.substring(code, i, end - i)));
                 i = end;
                 continue;
             }
 
-            // Preserve other HTML entities (&lt;, &gt;, &amp;) intact.
-            if (ch == "&") {
-                let semi = i + 1;
-                while (semi < n && semi - i < 8 && String.substring(code, semi, 1) != ";") {
-                    semi = semi + 1;
-                }
-                if (semi < n && String.substring(code, semi, 1) == ";") {
-                    List.push(out, String.substring(code, i, semi - i + 1));
-                    i = semi + 1;
-                    continue;
-                }
-            }
-
-            // Single-quoted strings.
-            if (!isJson && ch == "'") {
-                let end = SyntaxHighlighter::scanSingleString(code, n, i);
-                List.push(out, SyntaxHighlighter::span("str", String.substring(code, i, end - i)));
-                i = end;
-                continue;
-            }
-
-            // Numbers.
             if (SyntaxHighlighter::isDigit(ch)) {
+                if (plain != "") { List.push(nodes, H::text(plain)); plain = ""; }
                 let end = i + 1;
                 while (end < n) {
                     let c = String.substring(code, end, 1);
                     if (!SyntaxHighlighter::isDigit(c) && c != ".") { break; }
                     end = end + 1;
                 }
-                List.push(out, SyntaxHighlighter::span("num", String.substring(code, i, end - i)));
+                List.push(nodes, SyntaxHighlighter::tokenNode("num", String.substring(code, i, end - i)));
                 i = end;
                 continue;
             }
 
-            // Identifiers, keywords, literals, and PascalCase types.
             if (SyntaxHighlighter::isIdentStart(ch)) {
                 let end = i + 1;
                 while (end < n && SyntaxHighlighter::isIdentChar(String.substring(code, end, 1))) {
@@ -190,60 +149,54 @@ class SyntaxHighlighter implements Transformer {
                 }
                 let word = String.substring(code, i, end - i);
                 if (Map.has(keywords, word)) {
-                    List.push(out, SyntaxHighlighter::span(keywords[word], word));
+                    if (plain != "") { List.push(nodes, H::text(plain)); plain = ""; }
+                    List.push(nodes, SyntaxHighlighter::tokenNode(keywords[word], word));
                 } else if (!isJson && !isShell && SyntaxHighlighter::isUpper(ch)) {
-                    List.push(out, SyntaxHighlighter::span("type", word));
+                    if (plain != "") { List.push(nodes, H::text(plain)); plain = ""; }
+                    List.push(nodes, SyntaxHighlighter::tokenNode("type", word));
                 } else {
-                    List.push(out, word);
+                    plain = plain + word;
                 }
                 i = end;
                 continue;
             }
 
-            List.push(out, ch);
+            plain = plain + ch;
             i = i + 1;
         }
-        return List.join(out, "");
+        if (plain != "") { List.push(nodes, H::text(plain)); }
+        return nodes;
+    }
+
+    static fn walk(nodes) {
+        for (let node in nodes) {
+            if (node.nodeType == "element") {
+                if (node.tag == "pre" && List.length(node.children) == 1) {
+                    let codeNode = node.children[0];
+                    if (codeNode.nodeType == "element" && codeNode.tag == "code") {
+                        let cls = codeNode.getAttr("class");
+                        if (cls != nil && String.startsWith(cls, "language-")) {
+                            let lang = String.toLower(String.substring(cls, 9, String.length(cls) - 9));
+                            let highlighted = SyntaxHighlighter::tokenize(codeNode.textContent(), lang);
+                            if (highlighted != nil) {
+                                codeNode.children = highlighted;
+                            }
+                        }
+                        continue;
+                    }
+                }
+                if (List.length(node.children) > 0) {
+                    SyntaxHighlighter::walk(node.children);
+                }
+            } else if (node.nodeType == "fragment") {
+                SyntaxHighlighter::walk(node.children);
+            }
+        }
     }
 
     fn transform(page) {
-        let html = page["html"];
-        let marker = "<pre><code class=\"language-";
-        let mLen = String.length(marker);
-        let closeTag = "</code></pre>";
-        let cLen = String.length(closeTag);
-        let out = [];
-        let pos = 0;
-        let total = String.length(html);
-
-        while (pos < total) {
-            let rest = String.substring(html, pos, total - pos);
-            let at = String.indexOf(rest, marker);
-            if (at < 0) {
-                List.push(out, rest);
-                break;
-            }
-            if (at > 0) {
-                List.push(out, String.substring(rest, 0, at));
-            }
-            let afterMarker = String.substring(rest, at + mLen, String.length(rest) - at - mLen);
-            let quoteAt = String.indexOf(afterMarker, "\">");
-            if (quoteAt < 0) {
-                List.push(out, String.substring(rest, at, String.length(rest) - at));
-                break;
-            }
-            let lang = String.toLower(String.substring(afterMarker, 0, quoteAt));
-            let bodyStart = String.substring(afterMarker, quoteAt + 2, String.length(afterMarker) - quoteAt - 2);
-            let endAt = String.indexOf(bodyStart, closeTag);
-            if (endAt < 0) {
-                List.push(out, String.substring(rest, at, String.length(rest) - at));
-                break;
-            }
-            let code = String.substring(bodyStart, 0, endAt);
-            let highlighted = SyntaxHighlighter::highlightCode(code, lang);
-            List.push(out, marker + String.substring(afterMarker, 0, quoteAt) + "\">" + highlighted + closeTag);
-            pos = pos + at + mLen + quoteAt + 2 + endAt + cLen;
-        }
-        page["html"] = List.join(out, "");
+        if (!Map.has(page, "nodes") || page["nodes"] == nil) { return; }
+        SyntaxHighlighter::walk(page["nodes"]);
+        page["html"] = H::fragment(page["nodes"]).render();
     }
 }
