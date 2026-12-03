@@ -1,0 +1,17 @@
+namespace TrypSSG.Plugin;
+
+interface Transformer {
+    fn transform(page);
+}
+
+class TransformerChain {
+    let items;
+    fn init() { this.items = []; }
+    fn add(transformer) { List.push(this.items, transformer); }
+    fn count() { return List.length(this.items); }
+
+    fn apply(page) {
+        for (let item in this.items) { item.transform(page); }
+        return page;
+    }
+}
