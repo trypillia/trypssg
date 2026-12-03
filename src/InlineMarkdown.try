@@ -33,7 +33,7 @@ class InlineMarkdown {
         while (i < n) {
             let ch = chars[i];
             if (ch == "\\") { i = i + 2; continue; }
-            if (ch == "`") {
+            if (marker != "`" && ch == "`") {
                 let j = InlineMarkdown::findClose(chars, i + 1, "`");
                 if (j > 0) { i = j + 1; continue; }
             }
@@ -188,8 +188,12 @@ class InlineMarkdown {
                 }
             }
 
-            out = out + Escape::html(ch);
+            let start = i;
             i = i + 1;
+            while (i < n && !String.includes("\\\`![<*_~", chars[i])) {
+                i = i + 1;
+            }
+            out = out + Escape::html(InlineMarkdown::slice(chars, start, i));
         }
         return out;
     }
