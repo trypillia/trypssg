@@ -1,6 +1,6 @@
-import "src/Build.try";
-import "src/Initializer.try";
-import "src/DevServer.try";
+import "src/site/Build.try";
+import "src/site/Initializer.try";
+import "src/site/DevServer.try";
 use TrypSSG.Site.Initializer;
 use TrypSSG.Site.Build;
 use TrypSSG.Site.DevServer;
