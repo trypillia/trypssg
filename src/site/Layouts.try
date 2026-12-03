@@ -2,8 +2,11 @@ namespace TrypSSG.Site;
 
 import "../html/H.try";
 import "../html/Component.try";
-import "Navigation.try";
-import "Collections.try";
+fn loadSiteHelpers() {
+    import "Navigation.try";
+    import "Collections.try";
+}
+loadSiteHelpers();
 import "../core/Router.try";
 use TrypSSG.Html.H;
 use TrypSSG.Html.Component;
