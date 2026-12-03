@@ -2,7 +2,7 @@
   "name": "trypssg",
   "version": "0.1.0",
   "description": "A static site generator written in the Trypillia language.",
-  "author": "Claude",
+  "author": "Serhii Cherneha",
   "entry": "main.try",
   "dependencies": {}
 }
