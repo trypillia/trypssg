@@ -1,9 +1,11 @@
 namespace TrypSSG.Site;
 import "H.try";
 import "Navigation.try";
+import "Collections.try";
 import "Router.try";
 use TrypSSG.Html.H;
 use TrypSSG.Site.Navigation;
+use TrypSSG.Site.Collections;
 use TrypSSG.Core.Router;
 
 class DocLayout {
@@ -48,10 +50,17 @@ class DocLayout {
     static fn render(config, page, groups, flat) {
         let home = Router::withBase(config.basePath(), "/");
         let main = [Navigation::breadcrumbs(home, config.title, page)];
+        let tags = Collections::pageTags(config.basePath(), page);
+        if (tags != nil) { List.push(main, tags); }
         if (Map.has(page, "toc") && page["toc"] != "") { List.push(main, H::raw(page["toc"])); }
         List.push(main, H::article([], [H::raw(page["html"])]));
         List.push(main, Navigation::pager(Navigation::neighbours(flat, page["url"])));
         return DocLayout::document(config, page["title"], DocLayout::body(config, groups, page["url"], main));
+    }
+
+    static fn renderTagPage(config, tag, tagPages, groups) {
+        let body = Collections::tagArchiveBody(tag, tagPages);
+        return DocLayout::document(config, "Tag: " + tag, DocLayout::body(config, groups, "", [body]));
     }
 
     static fn renderNotFound(config, groups) {
