@@ -1,0 +1,27 @@
+namespace TrypSSG.Site;
+
+import "Shell.try";
+use TrypSSG.Util.Shell;
+
+class Initializer {
+    static fn run(root) {
+        if (root == "") { return "Expected a site directory."; }
+        let dir = Shell::quote(root);
+        // Publish the manifest last. Hard links create each file exclusively,
+        // including when another init is running in the same directory.
+        let script = "mkdir -p -- " + dir + " && cd -- " + dir + " || exit 1\n"
+            + "for path in trypssg.json content/index.md; do test ! -e \"$path\" && test ! -L \"$path\" || exit 1; done\n"
+            + "for path in content static; do test ! -L \"$path\" || exit 1; done\n"
+            + "mkdir -p content static || exit 1\n"
+            + "stage=$(mktemp -d .trypssg-init.XXXXXXXX) || exit 1\n"
+            + "trap 'rm -rf -- \"$stage\"' EXIT\n"
+            + "printf '%s\\n' " + Shell::quote(Json.stringify({"title": "My site"}, 2)) + " > \"$stage/config\" || exit 1\n"
+            + "printf '%s\\n' '# Welcome' > \"$stage/page\" || exit 1\n"
+            + "ln -T \"$stage/page\" content/index.md || exit 1\n"
+            + "ln -T \"$stage/config\" trypssg.json || { test content/index.md -ef \"$stage/page\" && unlink content/index.md; exit 1; }";
+        if (!OS.exec(script).isOk) {
+            return "Cannot initialize " + root + ". Check write access and existing trypssg.json or content/index.md.";
+        }
+        return nil;
+    }
+}
