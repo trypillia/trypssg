@@ -1,0 +1,15 @@
+import "../../src/util/Shell.try";
+use TrypSSG.Util.Shell;
+
+describe("Shell", fn() {
+    it("should wrap plain values in single quotes", fn() {
+        assertEq(Shell::quote("hello"), "'hello'");
+        assertEq(Shell::quote("path/to/file.md"), "'path/to/file.md'");
+    });
+
+    it("should preserve spaces and escape embedded single quotes", fn() {
+        assertEq(Shell::quote("my site"), "'my site'");
+        assertEq(Shell::quote("it's ok"), "'it'\\''s ok'");
+        assertEq(Shell::quote(""), "''");
+    });
+});
