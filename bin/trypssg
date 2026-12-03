@@ -24,14 +24,22 @@ def settings(root):
         raise ValueError("expected an object in trypssg.json")
     dirs = [root / config.get(key, default) for key, default in
             (("contentDir", "content"), ("assetsDir", "static"), ("outDir", "dist"))]
-    return (*dirs, urlsplit(config.get("baseUrl", "")).path.rstrip("/"))
+    extra = []
+    for src in config.get("dataSources", []):
+        if isinstance(src, dict):
+            loc = src.get("path") or src.get("dir")
+            if isinstance(loc, str) and not loc.startswith(("http://", "https://")):
+                extra.append(root / loc)
+    return (*dirs, urlsplit(config.get("baseUrl", "")).path.rstrip("/"), tuple(extra))
 
 
 def snapshot(root, inputs):
     files = [root / "trypssg.json"]
-    for directory in inputs:
-        if directory.is_dir():
-            files.extend(directory.rglob("*"))
+    for item in inputs:
+        if item.is_dir():
+            files.extend(item.rglob("*"))
+        elif item.is_file():
+            files.append(item)
     records = []
     for path in files:
         if path.is_file():
@@ -48,8 +56,8 @@ class Preview:
         self.stopped = threading.Event()
 
     def refresh(self):
-        content, assets, output, base = settings(self.root)
-        current = snapshot(self.root, (content, assets))
+        content, assets, output, base, extra = settings(self.root)
+        current = snapshot(self.root, (content, assets, *extra))
         if current == self.seen:
             return
         self.seen = current
