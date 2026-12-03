@@ -1,8 +1,8 @@
 namespace TrypSSG.Site;
 
-import "H.try";
-import "Router.try";
-import "Slug.try";
+import "../html/H.try";
+import "../core/Router.try";
+import "../util/Slug.try";
 use TrypSSG.Html.H;
 use TrypSSG.Core.Router;
 use TrypSSG.Util.Slug;
