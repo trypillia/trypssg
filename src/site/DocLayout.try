@@ -1,50 +1,26 @@
 namespace TrypSSG.Site;
+
 import "../html/H.try";
+import "Layouts.try";
 import "Navigation.try";
 import "Collections.try";
 import "../core/Router.try";
 use TrypSSG.Html.H;
+use TrypSSG.Site.SiteHeader;
+use TrypSSG.Site.SidebarNav;
+use TrypSSG.Site.BaseDocument;
 use TrypSSG.Site.Navigation;
 use TrypSSG.Site.Collections;
 use TrypSSG.Core.Router;
 
 class DocLayout {
-    // Group ordered pages by their parent URL to build nested navigation.
-    static fn navigation(groups, directory, current) {
-        let items = [];
-        for (let entry in groups[directory]) {
-            if (entry["group"]) {
-                List.push(items, H::li([], [H::text(entry["label"]), DocLayout::navigation(groups, entry["key"], current)]));
-            } else {
-                let attrs = [["href", entry["url"]]];
-                if (entry["url"] == current) { List.push(attrs, ["aria-current", "page"]); }
-                List.push(items, H::li([], [H::a(attrs, [H::text(entry["title"])])]));
-            }
-        }
-        return H::ul([], items);
-    }
-
-    static fn head(config, title) {
-        let nodes = [H::meta([["charset", "utf-8"]]),
-            H::meta([["name", "viewport"], ["content", "width=device-width, initial-scale=1"]]),
-            H::title([], [H::text(title + " | " + config.title)])];
-        if (config.description != "") {
-            List.push(nodes, H::meta([["name", "description"], ["content", config.description]]));
-        }
-        for (let sheet in config.stylesheets) {
-            List.push(nodes, H::voidEl("link", [["rel", "stylesheet"], ["href", Router::withBase(config.basePath(), sheet)]]));
-        }
-        return H::head([], nodes);
-    }
-
-    static fn document(config, title, body) {
-        return "<!doctype html>\n" + H::html([["lang", config.lang]], [DocLayout::head(config, title), body]).render() + "\n";
-    }
-
-    static fn body(config, groups, current, main) {
+    static fn bodyNodes(config, groups, current, main) {
         let home = Router::withBase(config.basePath(), "/");
-        let sidebar = H::nav([["aria-label", "Documentation"]], [DocLayout::navigation(groups, "/", current)]);
-        return H::body([], [H::header([], [H::a([["href", home]], [H::text(config.title)])]), sidebar, H::main([], main)]);
+        return [
+            SiteHeader(home, config.title),
+            SidebarNav(groups, current),
+            H::main([], main)
+        ];
     }
 
     static fn render(config, page, groups, flat) {
@@ -57,17 +33,17 @@ class DocLayout {
         } else if (Map.has(page, "toc") && page["toc"] != "") {
             List.push(main, H::raw(page["toc"]));
         }
-        let bodyNodes = (Map.has(page, "nodes") && page["nodes"] != nil)
+        let contentNodes = (Map.has(page, "nodes") && page["nodes"] != nil)
             ? page["nodes"]
             : [H::raw(page["html"])];
-        List.push(main, H::article([], bodyNodes));
+        List.push(main, H::article([], contentNodes));
         List.push(main, Navigation::pager(Navigation::neighbours(flat, page["url"])));
-        return DocLayout::document(config, page["title"], DocLayout::body(config, groups, page["url"], main));
+        return BaseDocument(config, page["title"], DocLayout::bodyNodes(config, groups, page["url"], main)).render();
     }
 
     static fn renderTagPage(config, tag, tagPages, groups) {
         let body = Collections::tagArchiveBody(tag, tagPages);
-        return DocLayout::document(config, "Tag: " + tag, DocLayout::body(config, groups, "", [body]));
+        return BaseDocument(config, "Tag: " + tag, DocLayout::bodyNodes(config, groups, "", [body])).render();
     }
 
     static fn renderNotFound(config, groups) {
@@ -75,6 +51,6 @@ class DocLayout {
         let article = H::article([], [H::h1([], [H::text("Page not found")]),
             H::p([], [H::text("The page you are looking for does not exist. "),
                 H::a([["href", home]], [H::text("Back to the start page")])])]);
-        return DocLayout::document(config, "Page not found", DocLayout::body(config, groups, "", [article]));
+        return BaseDocument(config, "Page not found", DocLayout::bodyNodes(config, groups, "", [article])).render();
     }
 }
