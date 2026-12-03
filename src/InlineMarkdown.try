@@ -1,6 +1,6 @@
 namespace TrypSSG.Markdown;
 
-load "Html.try";
+import "Html.try";
 use TrypSSG.Html.Escape;
 
 // Converts inline Markdown (code, emphasis, links, images) to HTML.
