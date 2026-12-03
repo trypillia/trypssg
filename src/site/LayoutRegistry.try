@@ -1,0 +1,40 @@
+namespace TrypSSG.Site;
+
+import "DocLayout.try";
+import "Layouts.try";
+use TrypSSG.Site.DocLayout;
+use TrypSSG.Site.PageLayout;
+use TrypSSG.Site.BlogLayout;
+
+// Registry mapping layout names ("docs", "page", "blog", or custom) to renderers.
+// A handler receives ctx = { "config", "page", "groups", "flat" } and returns
+// either an HTML string or a Renderable/Component.
+class LayoutRegistry {
+    let layouts;
+
+    fn init() {
+        this.layouts = {};
+        this.register("docs", fn(ctx) {
+            return DocLayout::render(ctx["config"], ctx["page"], ctx["groups"], ctx["flat"]);
+        });
+        this.register("page", fn(ctx) {
+            return PageLayout(ctx["config"], ctx["page"]).render();
+        });
+        this.register("blog", fn(ctx) {
+            return BlogLayout(ctx["config"], ctx["page"], ctx["flat"]).render();
+        });
+    }
+
+    fn register(name, handler) {
+        this.layouts[name] = handler;
+    }
+
+    fn has(name) {
+        return Map.has(this.layouts, name);
+    }
+
+    fn render(name, ctx) {
+        if (!Map.has(this.layouts, name)) { return nil; }
+        return this.layouts[name](ctx);
+    }
+}
