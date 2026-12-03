@@ -1,0 +1,248 @@
+namespace TrypSSG.Site;
+
+import "Config.try";
+import "Build.try";
+import "Fs.try";
+import "Shell.try";
+use TrypSSG.Core.Config;
+use TrypSSG.Site.Build;
+use TrypSSG.Util.Fs;
+use TrypSSG.Util.Shell;
+
+// Pure Trypillia HTTP development server with change detection and live reload.
+class DevServer {
+    let root;
+    let port;
+    let seen;
+    let revision;
+    let outputDir;
+    let basePath;
+    let ready;
+
+    fn init(root, port = 8000) {
+        this.root = root;
+        this.port = port;
+        this.seen = "";
+        this.revision = 0;
+        this.outputDir = "";
+        this.basePath = "";
+        this.ready = false;
+    }
+
+    static fn mimeType(path) {
+        let lower = String.toLower(path);
+        if (String.endsWith(lower, ".html") || String.endsWith(lower, ".htm")) { return "text/html; charset=utf-8"; }
+        if (String.endsWith(lower, ".css")) { return "text/css; charset=utf-8"; }
+        if (String.endsWith(lower, ".js")) { return "application/javascript; charset=utf-8"; }
+        if (String.endsWith(lower, ".json")) { return "application/json; charset=utf-8"; }
+        if (String.endsWith(lower, ".xml")) { return "application/xml; charset=utf-8"; }
+        if (String.endsWith(lower, ".svg")) { return "image/svg+xml"; }
+        if (String.endsWith(lower, ".png")) { return "image/png"; }
+        if (String.endsWith(lower, ".jpg") || String.endsWith(lower, ".jpeg")) { return "image/jpeg"; }
+        if (String.endsWith(lower, ".gif")) { return "image/gif"; }
+        if (String.endsWith(lower, ".webp")) { return "image/webp"; }
+        if (String.endsWith(lower, ".ico")) { return "image/x-icon"; }
+        if (String.endsWith(lower, ".txt")) { return "text/plain; charset=utf-8"; }
+        return "application/octet-stream";
+    }
+
+    static fn statusText(code) {
+        if (code == 200) { return "OK"; }
+        if (code == 302) { return "Found"; }
+        if (code == 400) { return "Bad Request"; }
+        if (code == 404) { return "Not Found"; }
+        if (code == 405) { return "Method Not Allowed"; }
+        if (code == 503) { return "Service Unavailable"; }
+        return "Error";
+    }
+
+    static fn snapshot(root, config) {
+        let targets = [root + "/trypssg.json", config.path(config.contentDir), config.path(config.assetsDir)];
+        for (let spec in config.dataSources) {
+            let loc = Config::pick(spec, "path", Config::pick(spec, "dir", ""));
+            if (loc != "" && !String.startsWith(loc, "http://") && !String.startsWith(loc, "https://")) {
+                List.push(targets, config.path(loc));
+            }
+        }
+        let parts = [];
+        for (let t in targets) {
+            List.push(parts, "if test -e " + Shell::quote(t) + "; then find " + Shell::quote(t) + " -type f -printf '%p|%T@|%s\\n'; fi");
+        }
+        let cmd = "(" + List.join(parts, "; ") + ") | LC_ALL=C sort";
+        let res = OS.exec(cmd);
+        if (!res.isOk) { return ""; }
+        return res.value;
+    }
+
+    fn refresh() {
+        let settings = Config::fromFile(this.root + "/trypssg.json", this.root);
+        if (settings["error"] != nil) {
+            print(settings["error"]);
+            return;
+        }
+        let config = settings["config"];
+        let current = DevServer::snapshot(this.root, config);
+        if (current == this.seen && this.ready) { return; }
+        this.seen = current;
+
+        let err = Build::run(config);
+        if (err != nil) {
+            print("Build error: " + err);
+            return;
+        }
+        this.outputDir = config.path(config.outDir);
+        this.basePath = config.basePath();
+        this.revision = this.revision + 1;
+        this.ready = true;
+    }
+
+    static fn stripQuery(rawPath) {
+        let q = String.indexOf(rawPath, "?");
+        if (q >= 0) { return String.substring(rawPath, 0, q); }
+        return rawPath;
+    }
+
+    static fn hasTraversal(path) {
+        for (let seg in String.split(path, "/")) {
+            if (seg == ".." || seg == ".trypssg-output") { return true; }
+        }
+        return false;
+    }
+
+    static fn injectReload(html, revision) {
+        let script = "<script>setInterval(async()=>{try{const r=await fetch('/__trypssg/revision');"
+            + "if(r.ok&&await r.text()!=='" + revision + "')location.reload()}catch{}},700)</script>";
+        let lower = String.toLower(html);
+        let at = String.indexOf(lower, "</body>");
+        if (at < 0) { return html + script; }
+        return String.substring(html, 0, at) + script + String.substring(html, at, String.length(html) - at);
+    }
+
+    static fn sendResponse(client, code, mime, body, sendBody, location = nil) {
+        let headers = "HTTP/1.1 " + code + " " + DevServer::statusText(code) + "\r\n"
+            + "Cache-Control: no-store\r\n"
+            + "Connection: close\r\n";
+        if (location != nil) {
+            headers = headers + "Location: " + location + "\r\n";
+        }
+        headers = headers + "Content-Type: " + mime + "\r\n"
+            + "Content-Length: " + String.length(body) + "\r\n\r\n";
+        client.send(headers);
+        if (sendBody && String.length(body) > 0) {
+            client.send(body);
+        }
+    }
+
+    fn handleClient(client) {
+        let reqRes = client.recv();
+        if (!reqRes.isOk || reqRes.value == "") {
+            client.close();
+            return;
+        }
+        let lines = String.split(reqRes.value, "\r\n");
+        let firstLine = List.length(lines) > 0 ? lines[0] : "";
+        let tokens = String.split(firstLine, " ");
+        if (List.length(tokens) < 2) {
+            DevServer::sendResponse(client, 400, "text/plain", "Bad Request", true);
+            client.close();
+            return;
+        }
+        let method = tokens[0];
+        let rawPath = tokens[1];
+        if (method != "GET" && method != "HEAD") {
+            DevServer::sendResponse(client, 405, "text/plain", "Method Not Allowed", method != "HEAD");
+            client.close();
+            return;
+        }
+        let sendBody = method == "GET";
+        let path = DevServer::stripQuery(rawPath);
+
+        this.refresh();
+
+        if (!this.ready) {
+            DevServer::sendResponse(client, 503, "text/plain", "Waiting for a successful build", sendBody);
+            client.close();
+            return;
+        }
+
+        if (path == "/__trypssg/revision") {
+            DevServer::sendResponse(client, 200, "text/plain", "" + this.revision, sendBody);
+            client.close();
+            return;
+        }
+
+        if (this.basePath != "" && path == "/") {
+            DevServer::sendResponse(client, 302, "text/plain", "", sendBody, this.basePath + "/");
+            client.close();
+            return;
+        }
+
+        let relPath = path;
+        if (this.basePath != "") {
+            if (path != this.basePath && !String.startsWith(path, this.basePath + "/")) {
+                DevServer::sendResponse(client, 404, "text/plain", "Not Found", sendBody);
+                client.close();
+                return;
+            }
+            relPath = String.substring(path, String.length(this.basePath), String.length(path) - String.length(this.basePath));
+        }
+
+        if (DevServer::hasTraversal(relPath)) {
+            DevServer::sendResponse(client, 404, "text/plain", "Not Found", sendBody);
+            client.close();
+            return;
+        }
+
+        while (String.startsWith(relPath, "/")) {
+            relPath = String.substring(relPath, 1, String.length(relPath) - 1);
+        }
+
+        let target = relPath == "" ? this.outputDir : (this.outputDir + "/" + relPath);
+        let status = 200;
+        if (Fs::isDir(target)) {
+            if (!String.endsWith(path, "/")) {
+                DevServer::sendResponse(client, 302, "text/plain", "", sendBody, path + "/");
+                client.close();
+                return;
+            }
+            target = target + "/index.html";
+        }
+
+        if (!Fs::isFile(target)) {
+            target = this.outputDir + "/404.html";
+            status = 404;
+        }
+
+        let body = Fs::read(target);
+        if (body == nil) {
+            DevServer::sendResponse(client, 404, "text/plain", "Not Found", sendBody);
+            client.close();
+            return;
+        }
+
+        let mime = DevServer::mimeType(target);
+        if (String.startsWith(mime, "text/html")) {
+            body = DevServer::injectReload(body, this.revision);
+        }
+
+        DevServer::sendResponse(client, status, mime, body, sendBody);
+        client.close();
+    }
+
+    fn start() {
+        this.refresh();
+        let listenerRes = Socket.listen(this.port);
+        if (!listenerRes.isOk) {
+            return "Cannot listen on port " + this.port + ": " + listenerRes.error;
+        }
+        let server = listenerRes.value;
+        print("Serving http://127.0.0.1:" + this.port + "/");
+        while (true) {
+            let client = server.accept();
+            if (client == nil) { break; }
+            this.handleClient(client);
+        }
+        server.close();
+        return nil;
+    }
+}
