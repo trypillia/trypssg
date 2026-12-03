@@ -1,0 +1,36 @@
+import "../../src/core/BuildCache.try";
+import "../../src/util/Fs.try";
+use TrypSSG.Core.BuildCache;
+use TrypSSG.Util.Fs;
+
+describe("BuildCache", fn() {
+    it("should hash inputs deterministically", fn() {
+        let h1 = BuildCache::hashOf("hello");
+        let h2 = BuildCache::hashOf("hello");
+        let h3 = BuildCache::hashOf("world");
+        assertEq(h1, h2);
+        assert(h1 != h3);
+        assert(String.length(h1) > 0);
+    });
+
+    it("should persist and reuse matching entries and invalidate on signature change", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+        let cachePath = tmp + "/.trypssg-cache.json";
+
+        let c1 = BuildCache::open(cachePath, "sig-1");
+        assertEq(c1.lookup("index.md", "h1"), nil);
+        c1.store("index.md", "h1", false, {"title": "Home", "url": "/"});
+        assertEq(c1.save(), true);
+
+        let c2 = BuildCache::open(cachePath, "sig-1");
+        let hit = c2.lookup("index.md", "h1");
+        assert(hit != nil);
+        assertEq(hit["page"]["title"], "Home");
+        assertEq(c2.lookup("index.md", "h2"), nil);
+
+        let c3 = BuildCache::open(cachePath, "sig-2");
+        assertEq(c3.lookup("index.md", "h1"), nil);
+
+        Fs::removeDir(tmp);
+    });
+});
