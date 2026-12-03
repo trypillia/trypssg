@@ -1,0 +1,4 @@
+dist/
+build/
+coverage.info
+tryp_modules/
