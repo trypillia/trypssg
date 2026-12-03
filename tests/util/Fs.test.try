@@ -1,0 +1,33 @@
+import "../../src/util/Fs.try";
+use TrypSSG.Util.Fs;
+
+describe("Fs", fn() {
+    it("should compute parent directory names", fn() {
+        assertEq(Fs::dirname("a/b/c.txt"), "a/b");
+        assertEq(Fs::dirname("file.txt"), ".");
+        assertEq(Fs::dirname("/file.txt"), "/");
+    });
+
+    it("should create, read, list, copy, and remove files and directories", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+        assert(Fs::isDir(tmp));
+
+        let file = tmp + "/sub/hello.md";
+        assertEq(Fs::write(file, "hello"), true);
+        assertEq(Fs::isFile(file), true);
+        assertEq(Fs::read(file), "hello");
+
+        Fs::write(tmp + "/a.txt", "a");
+        let mdFiles = Fs::listFiles(tmp, ".md");
+        assertEq(List.length(mdFiles), 1);
+        assertEq(mdFiles[0], "sub/hello.md");
+
+        let copy = tmp + "-copy";
+        assertEq(Fs::copyDir(tmp, copy), true);
+        assertEq(Fs::read(copy + "/sub/hello.md"), "hello");
+
+        assertEq(Fs::removeDir(tmp), true);
+        assertEq(Fs::removeDir(copy), true);
+        assertEq(Fs::isDir(tmp), false);
+    });
+});
