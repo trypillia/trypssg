@@ -1,0 +1,52 @@
+import "../../src/core/Config.try";
+import "../../src/site/Build.try";
+import "../../src/util/Fs.try";
+use TrypSSG.Core.Config;
+use TrypSSG.Site.Build;
+use TrypSSG.Util.Fs;
+
+describe("Build", fn() {
+    it("should build pages, plugins, tags, JSON dataSources, minification, and cache", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+        Fs::write(tmp + "/content/index.md", "\{\"title\":\"Home\",\"order\":1,\"tags\":[\"try\"]\}\n# Home\n\n## A\n\n```try\nlet x = 1;\n```\n\n### B\n");
+        Fs::write(tmp + "/content/draft.md", "---\ndraft: true\n---\nSecret\n");
+        Fs::write(tmp + "/static/site.css", "/* c */\nbody \{ color: blue; \}\n");
+        Fs::write(tmp + "/items.json", Json.stringify({"items": [{"slug": "v1", "title": "V1", "order": 2, "tags": ["try"], "body": "# V1"}]}));
+
+        let cfg = Config({
+            "title": "Test Site",
+            "baseUrl": "https://example.org/docs",
+            "stylesheets": ["/site.css"],
+            "plugins": ["toc", "heading-anchors", "highlight"],
+            "minify": true,
+            "cache": true,
+            "dataSources": [{"type": "json", "path": "items.json", "prefix": "api"}]
+        }, tmp);
+
+        assertEq(Build::run(cfg), nil);
+        assertEq(Fs::isFile(tmp + "/dist/index.html"), true);
+        assertEq(Fs::isFile(tmp + "/dist/api/v1/index.html"), true);
+        assertEq(Fs::isFile(tmp + "/dist/tags/try/index.html"), true);
+        assertEq(Fs::isFile(tmp + "/dist/404.html"), true);
+        assertEq(Fs::isFile(tmp + "/dist/sitemap.xml"), true);
+        assertEq(Fs::isFile(tmp + "/dist/rss.xml"), true);
+        assertEq(Fs::isFile(tmp + "/dist/robots.txt"), true);
+        assertEq(Fs::isFile(tmp + "/dist/draft/index.html"), false);
+        assertEq(Fs::read(tmp + "/dist/site.css"), "body\{color:blue;\}");
+        assertEq(Fs::isFile(tmp + "/.trypssg-cache.json"), true);
+
+        // Second build using cache must succeed identically.
+        let firstHtml = Fs::read(tmp + "/dist/index.html");
+        assertEq(Build::run(cfg), nil);
+        assertEq(Fs::read(tmp + "/dist/index.html"), firstHtml);
+
+        Fs::removeDir(tmp);
+    });
+
+    it("should reject unknown plugins", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+        let cfg = Config({"plugins": ["nonexistent"]}, tmp);
+        assert(Build::run(cfg) != nil);
+        Fs::removeDir(tmp);
+    });
+});
