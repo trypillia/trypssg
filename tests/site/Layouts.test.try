@@ -1,0 +1,51 @@
+import "../../src/core/Config.try";
+import "../../src/site/LayoutRegistry.try";
+import "../../src/site/Build.try";
+import "../../src/util/Fs.try";
+use TrypSSG.Core.Config;
+use TrypSSG.Site.LayoutRegistry;
+use TrypSSG.Site.Build;
+use TrypSSG.Util.Fs;
+
+describe("Layouts", fn() {
+    it("should render built-in page, blog, and custom layouts via LayoutRegistry", fn() {
+        let cfg = Config({"title": "My Site", "lang": "en"}, ".");
+        let page = {
+            "source": "post.md", "group": false, "url": "/post/", "title": "Release",
+            "html": "<p>Shipped</p>", "meta": {"date": "2026-12-04", "author": "Serhii", "tags": ["news"]}
+        };
+        let groups = {"/": [page]};
+        let ctx = {"config": cfg, "page": page, "groups": groups, "flat": [page]};
+
+        let registry = LayoutRegistry();
+        assertEq(registry.has("docs"), true);
+        assertEq(registry.has("page"), true);
+        assertEq(registry.has("blog"), true);
+
+        let pageHtml = registry.render("page", ctx);
+        assert(String.indexOf(pageHtml, "<article><p>Shipped</p></article>") >= 0);
+        assert(String.indexOf(pageHtml, "aria-label=\"Documentation\"") < 0);
+
+        let blogHtml = registry.render("blog", ctx);
+        assert(String.indexOf(blogHtml, "<time datetime=\"2026-12-04\">2026-12-04</time>") >= 0);
+        assert(String.indexOf(blogHtml, "Serhii") >= 0);
+        assert(String.indexOf(blogHtml, "class=\"tags\"") >= 0);
+
+        registry.register("custom", fn(c) { return "<custom>" + c["page"]["title"] + "</custom>"; });
+        assertEq(registry.render("custom", ctx), "<custom>Release</custom>");
+    });
+
+    it("should select layout from frontmatter and report unknown layouts during build", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+        Fs::write(tmp + "/content/index.md", "---\ntitle: Landing\nlayout: page\n---\n# Landing\n");
+        let cfg = Config({"title": "Site"}, tmp);
+        assertEq(Build::run(cfg), nil);
+        let html = Fs::read(tmp + "/dist/index.html");
+        assert(String.indexOf(html, "aria-label=\"Documentation\"") < 0);
+
+        Fs::write(tmp + "/content/bad.md", "---\nlayout: unknown-xyz\n---\n# Bad\n");
+        assert(Build::run(cfg) != nil);
+
+        Fs::removeDir(tmp);
+    });
+});
