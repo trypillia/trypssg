@@ -1,4 +1,4 @@
-load "src/Build.try";
+import "src/Build.try";
 use TrypSSG.Site.Build;
 use TrypSSG.Core.Config;
 
