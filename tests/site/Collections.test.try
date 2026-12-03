@@ -1,0 +1,29 @@
+import "../../src/site/Collections.try";
+use TrypSSG.Site.Collections;
+
+describe("Collections", fn() {
+    it("should group pages by tags and categories", fn() {
+        let pages = [
+            {"title": "A", "url": "/a/", "meta": {"tags": ["trypillia", "guide"], "category": "docs"}},
+            {"title": "B", "url": "/b/", "meta": {"tags": ["trypillia"], "category": "blog"}}
+        ];
+
+        let tags = Collections::byTag(pages);
+        assertEq(List.length(tags["trypillia"]), 2);
+        assertEq(List.length(tags["guide"]), 1);
+
+        let cats = Collections::byCategory(pages);
+        assertEq(List.length(cats["docs"]), 1);
+        assertEq(List.length(cats["blog"]), 1);
+    });
+
+    it("should render page tag badges and tag archive body", fn() {
+        let page = {"title": "A", "url": "/a/", "meta": {"tags": ["Trypillia"]}};
+        let badgeHtml = Collections::pageTags("/docs", page).render();
+        assert(String.indexOf(badgeHtml, "href=\"/docs/tags/trypillia/\"") >= 0);
+
+        let archive = Collections::tagArchiveBody("Trypillia", [page]).render();
+        assert(String.indexOf(archive, "Tag: Trypillia") >= 0);
+        assert(String.indexOf(archive, "href=\"/a/\"") >= 0);
+    });
+});
