@@ -1,0 +1,28 @@
+import "../../src/core/Config.try";
+import "../../src/site/Seo.try";
+use TrypSSG.Core.Config;
+use TrypSSG.Site.Seo;
+
+describe("Seo", fn() {
+    it("should generate sitemap, robots, and rss when baseUrl is set", fn() {
+        let cfg = Config({"title": "A & B", "baseUrl": "https://example.org/docs"}, ".");
+        let pages = [{"title": "Start", "url": "/docs/start/"}];
+
+        let sitemap = Seo::sitemap(cfg.baseUrl, cfg.basePath(), pages);
+        assert(String.indexOf(sitemap, "<loc>https://example.org/docs/start/</loc>") >= 0);
+
+        let robots = Seo::robots(cfg.baseUrl);
+        assert(String.indexOf(robots, "Sitemap: https://example.org/docs/sitemap.xml") >= 0);
+
+        let rss = Seo::rss(cfg, pages);
+        assert(String.indexOf(rss, "<title>A &amp; B</title>") >= 0);
+        assert(String.indexOf(rss, "<link>https://example.org/docs/start/</link>") >= 0);
+    });
+
+    it("should skip sitemap and rss when baseUrl is empty", fn() {
+        let cfg = Config({}, ".");
+        assertEq(Seo::sitemap("", "", []), nil);
+        assertEq(Seo::rss(cfg, []), nil);
+        assert(String.indexOf(Seo::robots(""), "Sitemap:") < 0);
+    });
+});
