@@ -1,0 +1,77 @@
+namespace TrypSSG.Core;
+
+load "Fs.try";
+use TrypSSG.Util.Fs;
+
+// Site settings, read from a single trypssg.json file. Every key is optional.
+//   title, description, lang, baseUrl, contentDir, outDir, assetsDir,
+//   plugins (list of plugin names), nav (map of extra settings)
+class Config {
+    let title;
+    let description;
+    let lang;
+    let baseUrl;
+    let contentDir;
+    let outDir;
+    let assetsDir;
+    let plugins;
+    let root;
+
+    fn init(values, root = ".") {
+        this.title = Config::pick(values, "title", "Untitled site");
+        this.description = Config::pick(values, "description", "");
+        this.lang = Config::pick(values, "lang", "en");
+        this.baseUrl = Config::stripSlash(Config::pick(values, "baseUrl", ""));
+        this.contentDir = Config::pick(values, "contentDir", "content");
+        this.outDir = Config::pick(values, "outDir", "dist");
+        this.assetsDir = Config::pick(values, "assetsDir", "static");
+        this.plugins = Config::pick(values, "plugins", []);
+        this.root = root;
+    }
+
+    static fn pick(values, key, fallback) {
+        if (Map.has(values, key) && values[key] != nil) { return values[key]; }
+        return fallback;
+    }
+
+    static fn stripSlash(url) {
+        let out = url;
+        while (String.endsWith(out, "/")) {
+            out = String.substring(out, 0, String.length(out) - 1);
+        }
+        return out;
+    }
+
+    // Path part of baseUrl, e.g. "https://x.org/docs" -> "/docs" ("" at the root).
+    fn basePath() {
+        let m = Regex.match("^https?://[^/]+(/.*)?$", this.baseUrl);
+        if (m == nil || m[1] == nil) { return ""; }
+        return m[1];
+    }
+
+    // Resolves a directory setting against the project root.
+    fn path(dir) {
+        if (String.startsWith(dir, "/")) { return dir; }
+        if (this.root == "." || this.root == "") { return dir; }
+        return this.root + "/" + dir;
+    }
+
+    // Loads the config file. Returns { "config": Config|nil, "error": string|nil }.
+    // A missing file is not an error: defaults are used.
+    static fn fromFile(file, root = ".") {
+        if (!Fs::isFile(file)) {
+            return { "config": Config({}, root), "error": nil };
+        }
+        let source = Fs::read(file);
+        if (source == nil) {
+            return { "config": nil, "error": "Cannot read " + file };
+        }
+        let values = Json.parse(source);
+        let compact = String.replace(String.replace(String.trim(source), " ", ""), "\n", "");
+        let looksEmpty = compact == "\{\}";
+        if (List.length(Map.keys(values)) == 0 && !looksEmpty) {
+            return { "config": nil, "error": file + ": invalid JSON" };
+        }
+        return { "config": Config(values, root), "error": nil };
+    }
+}
