@@ -1,6 +1,6 @@
 namespace TrypSSG.Core;
 
-load "Fs.try";
+import "Fs.try";
 use TrypSSG.Util.Fs;
 
 // Site settings, read from a single trypssg.json file. Every key is optional.
