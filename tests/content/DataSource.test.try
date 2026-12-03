@@ -1,0 +1,51 @@
+import "../../src/core/Config.try";
+import "../../src/content/DataSource.try";
+import "../../src/util/Fs.try";
+use TrypSSG.Core.Config;
+use TrypSSG.Content.MarkdownFileSource;
+use TrypSSG.Content.JsonDataSource;
+use TrypSSG.Util.Fs;
+
+describe("DataSource", fn() {
+    it("should fetch markdown files from contentDir", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+        Fs::write(tmp + "/content/index.md", "# Home");
+        Fs::write(tmp + "/content/guide/a.md", "# A");
+
+        let cfg = Config({}, tmp);
+        let res = MarkdownFileSource().fetch(cfg);
+        assertEq(res["error"], nil);
+        assertEq(List.length(res["entries"]), 2);
+        assertEq(res["entries"][0]["source"], "guide/a.md");
+        assertEq(res["entries"][1]["source"], "index.md");
+
+        Fs::removeDir(tmp);
+    });
+
+    it("should return an error when content directory is missing", fn() {
+        let cfg = Config({}, "/tmp/does-not-exist-trypssg-dir");
+        let res = MarkdownFileSource().fetch(cfg);
+        assert(res["error"] != nil);
+    });
+
+    it("should fetch structured entries from a local JSON file", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+        Fs::write(tmp + "/items.json", Json.stringify({
+            "items": [
+                {"slug": "first", "title": "First", "body": "# First"},
+                {"title": "Second Item", "content": "Hello"}
+            ]
+        }));
+
+        let cfg = Config({}, tmp);
+        let res = JsonDataSource("items.json", "api").fetch(cfg);
+        assertEq(res["error"], nil);
+        assertEq(List.length(res["entries"]), 2);
+        assertEq(res["entries"][0]["source"], "api/first.md");
+        assertEq(res["entries"][0]["body"], "# First");
+        assertEq(res["entries"][1]["source"], "api/second-item.md");
+        assertEq(res["entries"][1]["body"], "Hello");
+
+        Fs::removeDir(tmp);
+    });
+});
