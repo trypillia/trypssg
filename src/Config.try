@@ -15,6 +15,7 @@ class Config {
     let outDir;
     let assetsDir;
     let plugins;
+    let stylesheets;
     let root;
 
     fn init(values, root = ".") {
@@ -26,6 +27,7 @@ class Config {
         this.outDir = Config::pick(values, "outDir", "dist");
         this.assetsDir = Config::pick(values, "assetsDir", "static");
         this.plugins = Config::pick(values, "plugins", []);
+        this.stylesheets = Config::pick(values, "stylesheets", []);
         this.root = root;
     }
 
