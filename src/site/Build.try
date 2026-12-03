@@ -86,6 +86,22 @@ class Build {
         return {"sources": sources, "error": nil};
     }
 
+    static fn cacheablePage(page) {
+        let copy = {
+            "source": page["source"],
+            "group": page["group"],
+            "url": page["url"],
+            "output": page["output"],
+            "title": page["title"],
+            "order": page["order"],
+            "html": page["html"],
+            "headings": page["headings"],
+            "meta": page["meta"]
+        };
+        if (Map.has(page, "toc")) { copy["toc"] = page["toc"]; }
+        return copy;
+    }
+
     static fn insertOrdered(pages, page) {
         List.push(pages, page);
         let index = List.length(pages) - 1;
@@ -168,10 +184,11 @@ class Build {
                     }
                     page = {"source": rel, "group": false, "url": Router::withBase(config.basePath(), route["url"]),
                         "output": route["outPath"], "title": Config::pick(meta, "title", title),
-                        "order": Config::pick(meta, "order", 0), "html": md["html"], "headings": md["headings"], "meta": meta};
+                        "order": Config::pick(meta, "order", 0), "nodes": md["nodes"], "html": md["html"],
+                        "headings": md["headings"], "meta": meta};
                     lifecycle.run("onPageParsed", page);
                     chain.apply(page);
-                    if (cache != nil) { cache.store(rel, hash, false, page); }
+                    if (cache != nil) { cache.store(rel, hash, false, Build::cacheablePage(page)); }
                 }
                 Build::insertOrdered(pages, page);
             }
