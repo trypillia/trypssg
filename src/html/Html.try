@@ -19,9 +19,11 @@ class Escape {
 
 // Plain text. Always escaped, so content can never break the markup.
 class Text implements Renderable {
+    let nodeType;
     let content;
 
     fn init(content) {
+        this.nodeType = "text";
         this.content = content;
     }
 
@@ -30,11 +32,13 @@ class Text implements Renderable {
     }
 }
 
-// Pre-rendered HTML that is emitted as is (e.g. converted Markdown).
+// Pre-rendered HTML that is emitted as is.
 class Raw implements Renderable {
+    let nodeType;
     let html;
 
     fn init(html) {
+        this.nodeType = "raw";
         this.html = html;
     }
 
@@ -45,9 +49,11 @@ class Raw implements Renderable {
 
 // A sequence of nodes without a wrapping tag.
 class Fragment implements Renderable {
+    let nodeType;
     let children;
 
     fn init(children) {
+        this.nodeType = "fragment";
         this.children = children;
     }
 
@@ -63,16 +69,37 @@ class Fragment implements Renderable {
 // An HTML element. Attributes are a list of [name, value] pairs so the
 // output order is fixed. A nil value renders a boolean attribute.
 class Element implements Renderable {
+    let nodeType;
     let tag;
     let attrs;
     let children;
     let isVoid;
 
     fn init(tag, attrs, children, isVoid = false) {
+        this.nodeType = "element";
         this.tag = tag;
         this.attrs = attrs;
         this.children = children;
         this.isVoid = isVoid;
+    }
+
+    fn getAttr(name) {
+        for (let pair in this.attrs) {
+            if (pair[0] == name) { return pair[1]; }
+        }
+        return nil;
+    }
+
+    fn textContent() {
+        let out = "";
+        for (let child in this.children) {
+            if (child.nodeType == "text") {
+                out = out + child.content;
+            } else if (child.nodeType == "element" || child.nodeType == "fragment") {
+                out = out + child.textContent();
+            }
+        }
+        return out;
     }
 
     fn renderAttrs() {
