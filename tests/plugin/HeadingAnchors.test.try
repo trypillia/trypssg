@@ -1,0 +1,13 @@
+import "../../src/plugin/HeadingAnchors.try";
+use TrypSSG.Plugin.HeadingAnchors;
+
+describe("HeadingAnchors", fn() {
+    it("should prepend self-links inside heading tags", fn() {
+        let page = {
+            "html": "<h2 id=\"setup\">Setup</h2>",
+            "headings": [{"level": 2, "id": "setup", "text": "Setup"}]
+        };
+        HeadingAnchors().transform(page);
+        assert(String.indexOf(page["html"], "<h2 id=\"setup\"><a class=\"anchor\" href=\"#setup\"") >= 0);
+    });
+});
