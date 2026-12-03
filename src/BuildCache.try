@@ -1,0 +1,77 @@
+namespace TrypSSG.Core;
+
+import "Fs.try";
+use TrypSSG.Util.Fs;
+
+// Content-addressed page cache for incremental builds.
+// Stores parsed and transformed page data keyed by source path and SHA-1 hash.
+// Navigation, sitemap, RSS, and 404 are still computed from the full page list,
+// so adding, removing, or renaming pages always produces a deterministic site.
+class BuildCache {
+    let path;
+    let signature;
+    let prev;
+    let next;
+    let hits;
+    let misses;
+
+    fn init(path, signature, prev) {
+        this.path = path;
+        this.signature = signature;
+        this.prev = prev;
+        this.next = {};
+        this.hits = 0;
+        this.misses = 0;
+    }
+
+    static fn hashOf(text) {
+        let res = Crypto.sha1(text);
+        if (res.isOk) { return res.value; }
+        return "";
+    }
+
+    static fn open(path, signature) {
+        let prev = {};
+        if (Fs::isFile(path)) {
+            let raw = Fs::read(path);
+            if (raw != nil && raw != "") {
+                let parsed = Json.parse(raw);
+                if (Map.has(parsed, "version") && parsed["version"] == 1
+                    && Map.has(parsed, "signature") && parsed["signature"] == signature
+                    && Map.has(parsed, "pages")) {
+                    prev = parsed["pages"];
+                }
+            }
+        }
+        return BuildCache(path, signature, prev);
+    }
+
+    fn lookup(source, hash) {
+        if (Map.has(this.prev, source)) {
+            let entry = this.prev[source];
+            if (Map.has(entry, "hash") && entry["hash"] == hash) {
+                this.hits = this.hits + 1;
+                return entry;
+            }
+        }
+        this.misses = this.misses + 1;
+        return nil;
+    }
+
+    fn store(source, hash, draft, page) {
+        this.next[source] = {
+            "hash": hash,
+            "draft": draft,
+            "page": page
+        };
+    }
+
+    fn save() {
+        let payload = {
+            "version": 1,
+            "signature": this.signature,
+            "pages": this.next
+        };
+        return Fs::write(this.path, Json.stringify(payload));
+    }
+}
