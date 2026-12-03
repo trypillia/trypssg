@@ -1,0 +1,49 @@
+namespace TrypSSG.Site;
+
+import "H.try";
+use TrypSSG.Html.H;
+
+class Navigation {
+    static fn flatten(groups, directory = "/") {
+        let out = [];
+        for (let entry in groups[directory]) {
+            if (entry["group"]) {
+                for (let page in Navigation::flatten(groups, entry["key"])) { List.push(out, page); }
+            } else { List.push(out, entry); }
+        }
+        return out;
+    }
+
+    static fn neighbours(flat, url) {
+        let n = List.length(flat);
+        for (let i = 0; i < n; i = i + 1) {
+            if (flat[i]["url"] == url) {
+                return {"prev": i > 0 ? flat[i - 1] : nil, "next": i + 1 < n ? flat[i + 1] : nil};
+            }
+        }
+        return {"prev": nil, "next": nil};
+    }
+
+    static fn breadcrumbs(homeUrl, siteTitle, page) {
+        let parts = String.split(page["source"], "/");
+        let items = [H::li([], [H::a([["href", homeUrl]], [H::text(siteTitle)])])];
+        for (let i = 0; i + 1 < List.length(parts); i = i + 1) {
+            List.push(items, H::li([], [H::text(parts[i])]));
+        }
+        List.push(items, H::li([["aria-current", "page"]], [H::text(page["title"])]));
+        return H::nav([["class", "breadcrumbs"], ["aria-label", "Breadcrumb"]], [H::ol([], items)]);
+    }
+
+    static fn pager(neighbours) {
+        let links = [];
+        if (neighbours["prev"] != nil) {
+            List.push(links, H::a([["rel", "prev"], ["href", neighbours["prev"]["url"]]],
+                [H::text("← " + neighbours["prev"]["title"])]));
+        }
+        if (neighbours["next"] != nil) {
+            List.push(links, H::a([["rel", "next"], ["href", neighbours["next"]["url"]]],
+                [H::text(neighbours["next"]["title"] + " →")]));
+        }
+        return H::nav([["class", "pager"], ["aria-label", "Pagination"]], links);
+    }
+}
