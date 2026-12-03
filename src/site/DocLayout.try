@@ -7,6 +7,7 @@ import "Collections.try";
 import "../core/Router.try";
 use TrypSSG.Html.H;
 use TrypSSG.Site.SiteHeader;
+use TrypSSG.Site.SiteFooter;
 use TrypSSG.Site.SidebarNav;
 use TrypSSG.Site.BaseDocument;
 use TrypSSG.Site.Navigation;
@@ -15,11 +16,13 @@ use TrypSSG.Core.Router;
 
 class DocLayout {
     static fn bodyNodes(config, groups, current, main) {
-        let home = Router::withBase(config.basePath(), "/");
+        let base = config.basePath();
+        let home = Router::withBase(base, "/");
         return [
-            SiteHeader(home, config.title),
+            SiteHeader(home, config.title, config.nav, base),
             SidebarNav(groups, current),
-            H::main([], main)
+            H::main([], main),
+            SiteFooter(config)
         ];
     }
 
