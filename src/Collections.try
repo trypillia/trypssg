@@ -1,0 +1,71 @@
+namespace TrypSSG.Site;
+
+import "H.try";
+import "Router.try";
+import "Slug.try";
+use TrypSSG.Html.H;
+use TrypSSG.Core.Router;
+use TrypSSG.Util.Slug;
+
+// Groups pages by tags and categories from frontmatter metadata.
+class Collections {
+    static fn byTag(pages) {
+        let map = {};
+        for (let page in pages) {
+            let meta = page["meta"];
+            if (!Map.has(meta, "tags") || meta["tags"] == nil) { continue; }
+            for (let raw in meta["tags"]) {
+                let tag = String.trim("" + raw);
+                if (tag == "") { continue; }
+                if (!Map.has(map, tag)) { map[tag] = []; }
+                List.push(map[tag], page);
+            }
+        }
+        return map;
+    }
+
+    static fn byCategory(pages) {
+        let map = {};
+        for (let page in pages) {
+            let meta = page["meta"];
+            if (!Map.has(meta, "category") || meta["category"] == nil) { continue; }
+            let cat = String.trim("" + meta["category"]);
+            if (cat == "") { continue; }
+            if (!Map.has(map, cat)) { map[cat] = []; }
+            List.push(map[cat], page);
+        }
+        return map;
+    }
+
+    static fn tagUrl(basePath, tag) {
+        return Router::withBase(basePath, "/tags/" + Slug::make(tag) + "/");
+    }
+
+    static fn tagOutput(tag) {
+        return "tags/" + Slug::make(tag) + "/index.html";
+    }
+
+    static fn pageTags(basePath, page) {
+        let meta = page["meta"];
+        if (!Map.has(meta, "tags") || meta["tags"] == nil) { return nil; }
+        let items = [];
+        for (let raw in meta["tags"]) {
+            let tag = String.trim("" + raw);
+            if (tag == "") { continue; }
+            List.push(items, H::li([], [H::a([["href", Collections::tagUrl(basePath, tag)]], [H::text(tag)])]));
+        }
+        if (List.length(items) == 0) { return nil; }
+        return H::ul([["class", "tags"], ["aria-label", "Tags"]], items);
+    }
+
+    static fn tagArchiveBody(tag, pages) {
+        let items = [];
+        for (let page in pages) {
+            List.push(items, H::li([], [H::a([["href", page["url"]]], [H::text(page["title"])])]));
+        }
+        return H::article([], [
+            H::h1([], [H::text("Tag: " + tag)]),
+            H::ul([["class", "tag-pages"]], items)
+        ]);
+    }
+}
