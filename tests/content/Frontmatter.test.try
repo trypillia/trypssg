@@ -1,0 +1,55 @@
+import "../../src/content/Frontmatter.try";
+use TrypSSG.Content.Frontmatter;
+
+describe("Frontmatter", fn() {
+    it("should return body untouched when no frontmatter is present", fn() {
+        let res = Frontmatter::parse("# Plain\nText");
+        assertEq(res["error"], nil);
+        assertEq(res["body"], "# Plain\nText");
+        assertEq(List.length(Map.keys(res["data"])), 0);
+    });
+
+    it("should parse YAML frontmatter with scalars, lists, and comments", fn() {
+        let src = "---\n# comment\ntitle: \"Hello\"\norder: 2\ndraft: true\ntags:\n  - one\n  - two\n---\nBody";
+        let res = Frontmatter::parse(src);
+        assertEq(res["error"], nil);
+        assertEq(res["data"]["title"], "Hello");
+        assertEq(res["data"]["order"], 2);
+        assertEq(res["data"]["draft"], true);
+        assertEq(List.length(res["data"]["tags"]), 2);
+        assertEq(res["data"]["tags"][0], "one");
+        assertEq(res["body"], "Body");
+    });
+
+    it("should parse TOML frontmatter", fn() {
+        let src = "+++\ntitle = \"TOML Page\"\norder = 5\ntags = [\"a\", \"b\"]\n+++\nContent";
+        let res = Frontmatter::parse(src);
+        assertEq(res["error"], nil);
+        assertEq(res["data"]["title"], "TOML Page");
+        assertEq(res["data"]["order"], 5);
+        assertEq(res["data"]["tags"][1], "b");
+        assertEq(res["body"], "Content");
+    });
+
+    it("should parse JSON frontmatter including nested braces", fn() {
+        let src = "\{\n  \"title\": \"JSON Page\",\n  \"order\": 3,\n  \"tags\": [\"x\"]\n\}\n# Heading";
+        let res = Frontmatter::parse(src);
+        assertEq(res["error"], nil);
+        assertEq(res["data"]["title"], "JSON Page");
+        assertEq(res["data"]["order"], 3);
+        assertEq(res["data"]["tags"][0], "x");
+        assertEq(res["body"], "# Heading");
+    });
+
+    it("should report line-accurate errors for malformed frontmatter", fn() {
+        let unclosedYaml = Frontmatter::parse("---\ntitle: Oops\n");
+        assert(unclosedYaml["error"] != nil);
+
+        let badLine = Frontmatter::parse("---\ninvalid_line\n---\n");
+        assert(badLine["error"] != nil);
+        assertEq(badLine["error"]["line"], 2);
+
+        let unclosedJson = Frontmatter::parse("\{\n\"title\": \"x\"\n");
+        assert(unclosedJson["error"] != nil);
+    });
+});
