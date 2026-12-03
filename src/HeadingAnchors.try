@@ -1,0 +1,17 @@
+namespace TrypSSG.Plugin;
+
+import "Transformer.try";
+use TrypSSG.Plugin.Transformer;
+
+class HeadingAnchors implements Transformer {
+    fn transform(page) {
+        let html = page["html"];
+        for (let heading in page["headings"]) {
+            let id = heading["id"];
+            let open = "<h" + heading["level"] + " id=\"" + id + "\">";
+            let anchor = "<a class=\"anchor\" href=\"#" + id + "\" aria-label=\"Link to this section\">#</a> ";
+            html = String.replace(html, open, open + anchor);
+        }
+        page["html"] = html;
+    }
+}
