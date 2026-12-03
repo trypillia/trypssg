@@ -39,7 +39,7 @@ describe("Config", fn() {
         assertEq(ok["config"].title, "Docs");
         assertEq(ok["config"].minify, true);
 
-        Fs::write(tmp + "/bad.json", "{broken");
+        Fs::write(tmp + "/bad.json", "\{broken");
         let bad = Config::fromFile(tmp + "/bad.json", tmp);
         assert(bad["error"] != nil);
 
