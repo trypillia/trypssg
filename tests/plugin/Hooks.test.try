@@ -1,0 +1,28 @@
+import "../../src/plugin/Hooks.try";
+use TrypSSG.Plugin.Hooks;
+use TrypSSG.Plugin.Plugin;
+
+class SamplePlugin implements Plugin {
+    fn register(hooks) {
+        hooks.on("onPageParsed", fn(p) {
+            p["trace"] = p["trace"] + "plugin:";
+        });
+    }
+}
+
+describe("Hooks", fn() {
+    it("should register plugins and invoke handlers in order", fn() {
+        let hooks = Hooks();
+        assertEq(hooks.has("onPageParsed"), false);
+
+        hooks.registerPlugin(SamplePlugin());
+        hooks.on("onPageParsed", fn(p) { p["trace"] = p["trace"] + "extra"; });
+        assertEq(hooks.has("onPageParsed"), true);
+
+        let payload = hooks.run("onPageParsed", {"trace": ""});
+        assertEq(payload["trace"], "plugin:extra");
+
+        let untouched = hooks.run("onUnknown", {"ok": true});
+        assertEq(untouched["ok"], true);
+    });
+});
