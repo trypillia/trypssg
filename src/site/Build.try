@@ -1,24 +1,18 @@
 namespace TrypSSG.Site;
 import "../core/Config.try";
 import "../core/Router.try";
-fn loadLayouts() { import "LayoutRegistry.try"; }
-loadLayouts();
+(fn() { import "LayoutRegistry.try"; })();
 // Compile heavy modules in separate bytecode chunks (8-bit closure indices).
-fn loadMarkdown() { import "../markdown/Markdown.try"; }
-loadMarkdown();
-fn loadFrontmatter() { import "../content/Frontmatter.try"; }
-loadFrontmatter();
+(fn() { import "../markdown/Markdown.try"; })();
+(fn() { import "../content/Frontmatter.try"; })();
 import "../plugin/Hooks.try";
 import "../plugin/HeadingAnchors.try";
 import "../plugin/TocTransformer.try";
 import "../plugin/SyntaxHighlighter.try";
 import "../content/DataSource.try";
-fn loadBuildCache() { import "../core/BuildCache.try"; }
-loadBuildCache();
-fn loadMinifier() { import "../optimize/Minifier.try"; }
-loadMinifier();
-fn loadSeo() { import "Seo.try"; }
-loadSeo();
+(fn() { import "../core/BuildCache.try"; })();
+(fn() { import "../optimize/Minifier.try"; })();
+(fn() { import "Seo.try"; })();
 use TrypSSG.Plugin.Hooks;
 use TrypSSG.Plugin.TransformerChain;
 use TrypSSG.Plugin.HeadingAnchors;
