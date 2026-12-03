@@ -18,6 +18,7 @@ class Config {
     let stylesheets;
     let minify;
     let cache;
+    let defaultLayout;
     let dataSources;
     let root;
 
@@ -33,6 +34,7 @@ class Config {
         this.stylesheets = Config::pick(values, "stylesheets", []);
         this.minify = Config::pick(values, "minify", false);
         this.cache = Config::pick(values, "cache", true);
+        this.defaultLayout = Config::pick(values, "defaultLayout", "docs");
         this.dataSources = Config::pick(values, "dataSources", []);
         this.root = root;
     }
