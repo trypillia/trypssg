@@ -252,7 +252,8 @@ class Build {
         }
         let files = {
             "404.html": Build::maybeMinifyHtml(config, DocLayout::renderNotFound(config, tree)),
-            "robots.txt": Seo::robots(config.baseUrl)
+            "robots.txt": Seo::robots(config.baseUrl),
+            ".nojekyll": ""
         };
         let sitemap = Seo::sitemap(config.baseUrl, config.basePath(), pages);
         if (sitemap != nil) { files["sitemap.xml"] = sitemap; }
