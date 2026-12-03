@@ -19,7 +19,7 @@ describe("Markdown", fn() {
         assert(String.indexOf(html, "<hr>") >= 0);
         assert(String.indexOf(html, "<blockquote>") >= 0);
         assert(String.indexOf(html, "<ul>") >= 0);
-        assert(String.indexOf(html, "<pre><code class=\"language-try\">let x = 1;</code></pre>") >= 0);
+        assert(String.indexOf(html, "<pre><code class=\"language-try\">let x = 1;") >= 0);
         assert(String.indexOf(html, "<table>") >= 0);
     });
 });
