@@ -1,8 +1,8 @@
 namespace TrypSSG.Site;
-import "H.try";
+import "../html/H.try";
 import "Navigation.try";
 import "Collections.try";
-import "Router.try";
+import "../core/Router.try";
 use TrypSSG.Html.H;
 use TrypSSG.Site.Navigation;
 use TrypSSG.Site.Collections;
