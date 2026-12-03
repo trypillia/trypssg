@@ -11,19 +11,76 @@ use TrypSSG.Site.Navigation;
 use TrypSSG.Site.Collections;
 use TrypSSG.Core.Router;
 
-// Reusable site header linking back to the home URL.
+// Reusable site header linking back to the home URL with optional top navigation.
 class SiteHeader < Component {
     let homeUrl;
     let siteTitle;
+    let navItems;
+    let basePath;
 
-    fn init(homeUrl, siteTitle) {
+    fn init(homeUrl, siteTitle, navItems = [], basePath = "") {
         this.nodeType = "component";
         this.homeUrl = homeUrl;
         this.siteTitle = siteTitle;
+        this.navItems = navItems;
+        this.basePath = basePath;
+    }
+
+    static fn resolveHref(basePath, url) {
+        if (String.startsWith(url, "http://") || String.startsWith(url, "https://") || String.startsWith(url, "#")) {
+            return url;
+        }
+        return Router::withBase(basePath, url);
     }
 
     fn build() {
-        return H::header([], [H::a([["href", this.homeUrl]], [H::text(this.siteTitle)])]);
+        let children = [H::a([["class", "brand"], ["href", this.homeUrl]], [H::text(this.siteTitle)])];
+        if (this.navItems != nil && List.length(this.navItems) > 0) {
+            let links = [];
+            for (let item in this.navItems) {
+                let label = Map.has(item, "label") ? item["label"] : "";
+                let url = Map.has(item, "url") ? item["url"] : "/";
+                let href = SiteHeader::resolveHref(this.basePath, url);
+                List.push(links, H::li([], [H::a([["href", href]], [H::text(label)])]));
+            }
+            List.push(children, H::nav([["class", "site-nav"], ["aria-label", "Main"]], [H::ul([], links)]));
+        }
+        return H::header([], children);
+    }
+}
+
+// Reusable site footer driven by config.footer ({ "text": "...", "links": [...] }).
+class SiteFooter < Component {
+    let config;
+
+    fn init(config) {
+        this.nodeType = "component";
+        this.config = config;
+    }
+
+    fn build() {
+        let footer = this.config.footer;
+        if (footer == nil) { return H::fragment([]); }
+        let hasText = Map.has(footer, "text") && footer["text"] != nil && footer["text"] != "";
+        let hasLinks = Map.has(footer, "links") && footer["links"] != nil && List.length(footer["links"]) > 0;
+        if (!hasText && !hasLinks) { return H::fragment([]); }
+
+        let children = [];
+        if (hasText) {
+            List.push(children, H::p([["class", "footer-text"]], [H::text("" + footer["text"])]));
+        }
+        if (hasLinks) {
+            let items = [];
+            let base = this.config.basePath();
+            for (let item in footer["links"]) {
+                let label = Map.has(item, "label") ? item["label"] : "";
+                let url = Map.has(item, "url") ? item["url"] : "/";
+                let href = SiteHeader::resolveHref(base, url);
+                List.push(items, H::li([], [H::a([["href", href]], [H::text(label)])]));
+            }
+            List.push(children, H::nav([["class", "footer-nav"], ["aria-label", "Footer"]], [H::ul([], items)]));
+        }
+        return H::footer([["class", "site-footer"]], children);
     }
 }
 
@@ -106,14 +163,16 @@ class PageLayout < Component {
     }
 
     fn build() {
-        let home = Router::withBase(this.config.basePath(), "/");
+        let base = this.config.basePath();
+        let home = Router::withBase(base, "/");
         let bodyNodes = (Map.has(this.page, "nodes") && this.page["nodes"] != nil)
             ? this.page["nodes"]
             : [H::raw(this.page["html"])];
         let main = [H::article([], bodyNodes)];
         return BaseDocument(this.config, this.page["title"], [
-            SiteHeader(home, this.config.title),
-            H::main([], main)
+            SiteHeader(home, this.config.title, this.config.nav, base),
+            H::main([], main),
+            SiteFooter(this.config)
         ]);
     }
 }
@@ -147,11 +206,12 @@ class BlogLayout < Component {
     }
 
     fn build() {
-        let home = Router::withBase(this.config.basePath(), "/");
+        let base = this.config.basePath();
+        let home = Router::withBase(base, "/");
         let main = [];
         let postMeta = this.buildMeta();
         if (postMeta != nil) { List.push(main, postMeta); }
-        let tags = Collections::pageTags(this.config.basePath(), this.page);
+        let tags = Collections::pageTags(base, this.page);
         if (tags != nil) { List.push(main, tags); }
         if (Map.has(this.page, "tocNode") && this.page["tocNode"] != nil) {
             List.push(main, this.page["tocNode"]);
@@ -164,8 +224,80 @@ class BlogLayout < Component {
         List.push(main, H::article([], bodyNodes));
         List.push(main, Navigation::pager(Navigation::neighbours(this.flat, this.page["url"])));
         return BaseDocument(this.config, this.page["title"], [
-            SiteHeader(home, this.config.title),
-            H::main([], main)
+            SiteHeader(home, this.config.title, this.config.nav, base),
+            H::main([], main),
+            SiteFooter(this.config)
+        ]);
+    }
+}
+
+// Corporate / marketing landing page layout with hero section, feature cards, and body.
+class LandingLayout < Component {
+    let config;
+    let page;
+
+    fn init(config, page) {
+        this.nodeType = "component";
+        this.config = config;
+        this.page = page;
+    }
+
+    fn buildHero(base) {
+        let meta = this.page["meta"];
+        let hasTitle = Map.has(meta, "heroTitle") && meta["heroTitle"] != nil && meta["heroTitle"] != "";
+        let hasSub = Map.has(meta, "heroSubtitle") && meta["heroSubtitle"] != nil && meta["heroSubtitle"] != "";
+        let hasCta = Map.has(meta, "ctaText") && meta["ctaText"] != nil && meta["ctaText"] != "";
+        if (!hasTitle && !hasSub && !hasCta) { return nil; }
+
+        let nodes = [];
+        if (hasTitle) { List.push(nodes, H::h1([], [H::text("" + meta["heroTitle"])])); }
+        if (hasSub) { List.push(nodes, H::p([["class", "hero-subtitle"]], [H::text("" + meta["heroSubtitle"])])); }
+        if (hasCta) {
+            let ctaUrl = (Map.has(meta, "ctaUrl") && meta["ctaUrl"] != nil) ? ("" + meta["ctaUrl"]) : "/";
+            let href = SiteHeader::resolveHref(base, ctaUrl);
+            List.push(nodes, H::a([["class", "cta"], ["href", href]], [H::text("" + meta["ctaText"])]));
+        }
+        return H::section([["class", "hero"]], nodes);
+    }
+
+    fn buildFeatures() {
+        let meta = this.page["meta"];
+        if (!Map.has(meta, "features") || meta["features"] == nil || List.length(meta["features"]) == 0) {
+            return nil;
+        }
+        let cards = [];
+        for (let feat in meta["features"]) {
+            let cardNodes = [];
+            if (Map.has(feat, "title") && feat["title"] != nil) {
+                List.push(cardNodes, H::h3([], [H::text("" + feat["title"])]));
+            }
+            if (Map.has(feat, "description") && feat["description"] != nil) {
+                List.push(cardNodes, H::p([], [H::text("" + feat["description"])]));
+            }
+            List.push(cards, H::div([["class", "feature-card"]], cardNodes));
+        }
+        return H::section([["class", "features"]], cards);
+    }
+
+    fn build() {
+        let base = this.config.basePath();
+        let home = Router::withBase(base, "/");
+        let main = [];
+        let hero = this.buildHero(base);
+        if (hero != nil) { List.push(main, hero); }
+        let features = this.buildFeatures();
+        if (features != nil) { List.push(main, features); }
+        let hasNodes = Map.has(this.page, "nodes") && this.page["nodes"] != nil && List.length(this.page["nodes"]) > 0;
+        let hasHtml = Map.has(this.page, "html") && this.page["html"] != nil && String.trim(this.page["html"]) != "";
+        if (hasNodes) {
+            List.push(main, H::article([], this.page["nodes"]));
+        } else if (hasHtml) {
+            List.push(main, H::article([], [H::raw(this.page["html"])]));
+        }
+        return BaseDocument(this.config, this.page["title"], [
+            SiteHeader(home, this.config.title, this.config.nav, base),
+            H::main([["class", "landing"]], main),
+            SiteFooter(this.config)
         ]);
     }
 }
