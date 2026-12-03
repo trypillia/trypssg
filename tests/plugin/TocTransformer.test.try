@@ -1,0 +1,25 @@
+import "../../src/plugin/TocTransformer.try";
+use TrypSSG.Plugin.TocTransformer;
+
+describe("TocTransformer", fn() {
+    it("should generate a table of contents for two or more matching headings", fn() {
+        let page = {
+            "headings": [
+                {"level": 1, "id": "title", "text": "Title"},
+                {"level": 2, "id": "one", "text": "One"},
+                {"level": 3, "id": "two", "text": "Two"}
+            ]
+        };
+        TocTransformer().transform(page);
+        assert(String.indexOf(page["toc"], "class=\"toc\"") >= 0);
+        assert(String.indexOf(page["toc"], "href=\"#one\"") >= 0);
+        assert(String.indexOf(page["toc"], "href=\"#two\"") >= 0);
+        assert(String.indexOf(page["toc"], "href=\"#title\"") < 0);
+    });
+
+    it("should leave toc empty when fewer than two headings match", fn() {
+        let page = {"headings": [{"level": 2, "id": "only", "text": "Only"}]};
+        TocTransformer().transform(page);
+        assertEq(page["toc"], "");
+    });
+});
