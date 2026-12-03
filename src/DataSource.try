@@ -70,7 +70,7 @@ class JsonDataSource < DataSource {
 
     static fn readRaw(config, loc) {
         if (JsonDataSource::isUrl(loc)) {
-            let res = OS.exec("curl -fsSL " + Shell::quote(loc));
+            let res = Http.get(loc);
             if (!res.isOk) { return nil; }
             return res.value;
         }
