@@ -1,0 +1,171 @@
+namespace TrypSSG.Site;
+
+import "../html/H.try";
+import "../html/Component.try";
+import "Navigation.try";
+import "Collections.try";
+import "../core/Router.try";
+use TrypSSG.Html.H;
+use TrypSSG.Html.Component;
+use TrypSSG.Site.Navigation;
+use TrypSSG.Site.Collections;
+use TrypSSG.Core.Router;
+
+// Reusable site header linking back to the home URL.
+class SiteHeader < Component {
+    let homeUrl;
+    let siteTitle;
+
+    fn init(homeUrl, siteTitle) {
+        this.nodeType = "component";
+        this.homeUrl = homeUrl;
+        this.siteTitle = siteTitle;
+    }
+
+    fn build() {
+        return H::header([], [H::a([["href", this.homeUrl]], [H::text(this.siteTitle)])]);
+    }
+}
+
+// Reusable nested sidebar navigation component.
+class SidebarNav < Component {
+    let groups;
+    let current;
+
+    fn init(groups, current) {
+        this.nodeType = "component";
+        this.groups = groups;
+        this.current = current;
+    }
+
+    static fn tree(groups, directory, current) {
+        let items = [];
+        for (let entry in groups[directory]) {
+            if (entry["group"]) {
+                List.push(items, H::li([], [H::text(entry["label"]), SidebarNav::tree(groups, entry["key"], current)]));
+            } else {
+                let attrs = [["href", entry["url"]]];
+                if (entry["url"] == current) { List.push(attrs, ["aria-current", "page"]); }
+                List.push(items, H::li([], [H::a(attrs, [H::text(entry["title"])])]));
+            }
+        }
+        return H::ul([], items);
+    }
+
+    fn build() {
+        return H::nav([["aria-label", "Documentation"]], [SidebarNav::tree(this.groups, "/", this.current)]);
+    }
+}
+
+// Shared HTML document shell (<head> + <body>).
+class BaseDocument < Component {
+    let config;
+    let title;
+    let bodyNodes;
+
+    fn init(config, title, bodyNodes) {
+        this.nodeType = "component";
+        this.config = config;
+        this.title = title;
+        this.bodyNodes = bodyNodes;
+    }
+
+    fn buildHead() {
+        let nodes = [
+            H::meta([["charset", "utf-8"]]),
+            H::meta([["name", "viewport"], ["content", "width=device-width, initial-scale=1"]]),
+            H::title([], [H::text(this.title + " | " + this.config.title)])
+        ];
+        if (this.config.description != "") {
+            List.push(nodes, H::meta([["name", "description"], ["content", this.config.description]]));
+        }
+        for (let sheet in this.config.stylesheets) {
+            List.push(nodes, H::voidEl("link", [["rel", "stylesheet"], ["href", Router::withBase(this.config.basePath(), sheet)]]));
+        }
+        return H::head([], nodes);
+    }
+
+    fn build() {
+        return H::html([["lang", this.config.lang]], [this.buildHead(), H::body([], this.bodyNodes)]);
+    }
+
+    fn render() {
+        return "<!doctype html>\n" + this.build().render() + "\n";
+    }
+}
+
+// Clean standalone page layout (no sidebar, breadcrumbs, or pagination).
+class PageLayout < Component {
+    let config;
+    let page;
+
+    fn init(config, page) {
+        this.nodeType = "component";
+        this.config = config;
+        this.page = page;
+    }
+
+    fn build() {
+        let home = Router::withBase(this.config.basePath(), "/");
+        let bodyNodes = (Map.has(this.page, "nodes") && this.page["nodes"] != nil)
+            ? this.page["nodes"]
+            : [H::raw(this.page["html"])];
+        let main = [H::article([], bodyNodes)];
+        return BaseDocument(this.config, this.page["title"], [
+            SiteHeader(home, this.config.title),
+            H::main([], main)
+        ]);
+    }
+}
+
+// Blog post layout (no sidebar; displays optional date, author, tags, ToC, and pager).
+class BlogLayout < Component {
+    let config;
+    let page;
+    let flat;
+
+    fn init(config, page, flat) {
+        this.nodeType = "component";
+        this.config = config;
+        this.page = page;
+        this.flat = flat;
+    }
+
+    fn buildMeta() {
+        let meta = this.page["meta"];
+        let parts = [];
+        if (Map.has(meta, "date") && meta["date"] != nil && meta["date"] != "") {
+            let d = "" + meta["date"];
+            List.push(parts, H::time([["datetime", d]], [H::text(d)]));
+        }
+        if (Map.has(meta, "author") && meta["author"] != nil && meta["author"] != "") {
+            if (List.length(parts) > 0) { List.push(parts, H::text(" · ")); }
+            List.push(parts, H::span([["class", "author"]], [H::text("" + meta["author"])]));
+        }
+        if (List.length(parts) == 0) { return nil; }
+        return H::div([["class", "post-meta"]], parts);
+    }
+
+    fn build() {
+        let home = Router::withBase(this.config.basePath(), "/");
+        let main = [];
+        let postMeta = this.buildMeta();
+        if (postMeta != nil) { List.push(main, postMeta); }
+        let tags = Collections::pageTags(this.config.basePath(), this.page);
+        if (tags != nil) { List.push(main, tags); }
+        if (Map.has(this.page, "tocNode") && this.page["tocNode"] != nil) {
+            List.push(main, this.page["tocNode"]);
+        } else if (Map.has(this.page, "toc") && this.page["toc"] != "") {
+            List.push(main, H::raw(this.page["toc"]));
+        }
+        let bodyNodes = (Map.has(this.page, "nodes") && this.page["nodes"] != nil)
+            ? this.page["nodes"]
+            : [H::raw(this.page["html"])];
+        List.push(main, H::article([], bodyNodes));
+        List.push(main, Navigation::pager(Navigation::neighbours(this.flat, this.page["url"])));
+        return BaseDocument(this.config, this.page["title"], [
+            SiteHeader(home, this.config.title),
+            H::main([], main)
+        ]);
+    }
+}
