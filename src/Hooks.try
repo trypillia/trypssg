@@ -1,0 +1,27 @@
+namespace TrypSSG.Plugin;
+
+interface Plugin {
+    fn register(hooks);
+}
+
+// Handlers receive a mutable payload in registration order.
+class Hooks {
+    let handlers;
+    fn init() { this.handlers = {}; }
+
+    fn on(name, handler) {
+        if (!this.has(name)) { this.handlers[name] = []; }
+        List.push(this.handlers[name], handler);
+    }
+
+    fn has(name) { return Map.has(this.handlers, name); }
+
+    fn run(name, payload) {
+        if (this.has(name)) {
+            for (let handler in this.handlers[name]) { handler(payload); }
+        }
+        return payload;
+    }
+
+    fn registerPlugin(plugin) { plugin.register(this); }
+}
