@@ -120,7 +120,11 @@ class Minifier {
             }
 
             if (ch == "\"" || ch == "'") {
-                if (pendingSpace && List.length(out) > 0) { List.push(out, " "); }
+                if (pendingSpace && List.length(out) > 0) {
+                    let prev = out[List.length(out) - 1];
+                    let prevPunct = prev == "\{" || prev == "\}" || prev == ":" || prev == ";" || prev == ",";
+                    if (!prevPunct) { List.push(out, " "); }
+                }
                 pendingSpace = false;
                 inString = ch;
                 List.push(out, ch);
