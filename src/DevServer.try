@@ -110,8 +110,8 @@ class DevServer {
     }
 
     static fn injectReload(html, revision) {
-        let script = "<script>setInterval(async()=>{try{const r=await fetch('/__trypssg/revision');"
-            + "if(r.ok&&await r.text()!=='" + revision + "')location.reload()}catch{}},700)</script>";
+        let script = "<script>setInterval(async()=>\{try\{const r=await fetch('/__trypssg/revision');"
+            + "if(r.ok&&await r.text()!=='" + revision + "')location.reload()\}catch\{\}\},700)</script>";
         let lower = String.toLower(html);
         let at = String.indexOf(lower, "</body>");
         if (at < 0) { return html + script; }
