@@ -1,0 +1,30 @@
+import "../../src/core/Router.try";
+use TrypSSG.Core.Router;
+
+describe("Router", fn() {
+    it("should map root and nested markdown files to clean URLs", fn() {
+        let root = Router::route("index.md", nil);
+        assertEq(root["url"], "/");
+        assertEq(root["outPath"], "index.html");
+
+        let nested = Router::route("guide/Getting Started.md", nil);
+        assertEq(nested["url"], "/guide/getting-started/");
+        assertEq(nested["outPath"], "guide/getting-started/index.html");
+
+        let subIndex = Router::route("guide/index.md", nil);
+        assertEq(subIndex["url"], "/guide/");
+        assertEq(subIndex["outPath"], "guide/index.html");
+    });
+
+    it("should respect custom slug overrides", fn() {
+        let custom = Router::route("docs/old.md", "/custom/page/");
+        assertEq(custom["url"], "/custom/page/");
+        assertEq(custom["outPath"], "custom/page/index.html");
+    });
+
+    it("should prepend base paths cleanly", fn() {
+        assertEq(Router::withBase("", "/guide/"), "/guide/");
+        assertEq(Router::withBase("/docs", "/"), "/docs/");
+        assertEq(Router::withBase("/docs", "/guide/"), "/docs/guide/");
+    });
+});
