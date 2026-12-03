@@ -1,0 +1,20 @@
+namespace TrypSSG.Html;
+
+import "Html.try";
+use TrypSSG.Html.Renderable;
+
+// Base class for reusable UI components. Subclasses implement build() and
+// return any Renderable node tree (Element, Fragment, or another Component).
+abstract class Component implements Renderable {
+    let nodeType;
+
+    fn init() {
+        this.nodeType = "component";
+    }
+
+    abstract fn build();
+
+    fn render() {
+        return this.build().render();
+    }
+}
