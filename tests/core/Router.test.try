@@ -17,9 +17,9 @@ describe("Router", fn() {
     });
 
     it("should respect custom slug overrides", fn() {
-        let custom = Router::route("docs/old.md", "/custom/page/");
-        assertEq(custom["url"], "/custom/page/");
-        assertEq(custom["outPath"], "custom/page/index.html");
+        let custom = Router::route("docs/old.md", "custom-page");
+        assertEq(custom["url"], "/docs/custom-page/");
+        assertEq(custom["outPath"], "docs/custom-page/index.html");
     });
 
     it("should prepend base paths cleanly", fn() {
