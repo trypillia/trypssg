@@ -52,8 +52,15 @@ class DocLayout {
         let main = [Navigation::breadcrumbs(home, config.title, page)];
         let tags = Collections::pageTags(config.basePath(), page);
         if (tags != nil) { List.push(main, tags); }
-        if (Map.has(page, "toc") && page["toc"] != "") { List.push(main, H::raw(page["toc"])); }
-        List.push(main, H::article([], [H::raw(page["html"])]));
+        if (Map.has(page, "tocNode") && page["tocNode"] != nil) {
+            List.push(main, page["tocNode"]);
+        } else if (Map.has(page, "toc") && page["toc"] != "") {
+            List.push(main, H::raw(page["toc"]));
+        }
+        let bodyNodes = (Map.has(page, "nodes") && page["nodes"] != nil)
+            ? page["nodes"]
+            : [H::raw(page["html"])];
+        List.push(main, H::article([], bodyNodes));
         List.push(main, Navigation::pager(Navigation::neighbours(flat, page["url"])));
         return DocLayout::document(config, page["title"], DocLayout::body(config, groups, page["url"], main));
     }
