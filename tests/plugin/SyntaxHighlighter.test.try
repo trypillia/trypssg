@@ -1,0 +1,27 @@
+import "../../src/plugin/SyntaxHighlighter.try";
+use TrypSSG.Plugin.SyntaxHighlighter;
+
+describe("SyntaxHighlighter", fn() {
+    it("should highlight Trypillia keywords, types, comments, strings, numbers, and literals", fn() {
+        let page = {
+            "html": "<pre><code class=\"language-try\">// note\nclass App \{\n    let n = 42;\n    let s = &quot;hi&quot;;\n    return true;\n\}</code></pre>"
+        };
+        SyntaxHighlighter().transform(page);
+        let h = page["html"];
+        assert(String.indexOf(h, "<span class=\"hl-cmt\">// note</span>") >= 0);
+        assert(String.indexOf(h, "<span class=\"hl-kw\">class</span>") >= 0);
+        assert(String.indexOf(h, "<span class=\"hl-type\">App</span>") >= 0);
+        assert(String.indexOf(h, "<span class=\"hl-num\">42</span>") >= 0);
+        assert(String.indexOf(h, "<span class=\"hl-str\">&quot;hi&quot;</span>") >= 0);
+        assert(String.indexOf(h, "<span class=\"hl-lit\">true</span>") >= 0);
+    });
+
+    it("should highlight bash comments and leave unsupported languages untouched", fn() {
+        let page = {
+            "html": "<pre><code class=\"language-bash\"># hi\necho ok</code></pre><pre><code class=\"language-unknown\">raw</code></pre>"
+        };
+        SyntaxHighlighter().transform(page);
+        assert(String.indexOf(page["html"], "<span class=\"hl-cmt\"># hi</span>") >= 0);
+        assert(String.indexOf(page["html"], "<code class=\"language-unknown\">raw</code>") >= 0);
+    });
+});
