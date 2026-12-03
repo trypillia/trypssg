@@ -1,0 +1,17 @@
+import "../../src/optimize/Minifier.try";
+use TrypSSG.Optimize.Minifier;
+
+describe("Minifier", fn() {
+    it("should minify HTML while preserving whitespace inside pre and code blocks", fn() {
+        let raw = "<!doctype html>\n<!-- comment -->\n<html>\n  <body>\n    <p>Hello   world</p>\n    <pre><code>  indented\n  line</code></pre>\n  </body>\n</html>";
+        let min = Minifier::html(raw);
+        assert(String.indexOf(min, "<!--") < 0);
+        assert(String.indexOf(min, "<!doctype html><html><body><p>Hello world</p>") >= 0);
+        assert(String.indexOf(min, "<pre><code>  indented\n  line</code></pre>") >= 0);
+    });
+
+    it("should minify CSS and strip comments without mangling strings", fn() {
+        let raw = "/* note */\nbody \{\n  color: red;\n  content: \"a : b\";\n\}\n";
+        assertEq(Minifier::css(raw), "body\{color:red;content:\"a : b\";\}");
+    });
+});
