@@ -19,6 +19,8 @@ class Config {
     let minify;
     let cache;
     let defaultLayout;
+    let nav;
+    let footer;
     let dataSources;
     let root;
 
@@ -35,6 +37,8 @@ class Config {
         this.minify = Config::pick(values, "minify", false);
         this.cache = Config::pick(values, "cache", true);
         this.defaultLayout = Config::pick(values, "defaultLayout", "docs");
+        this.nav = Config::pick(values, "nav", []);
+        this.footer = Config::pick(values, "footer", {});
         this.dataSources = Config::pick(values, "dataSources", []);
         this.root = root;
     }
