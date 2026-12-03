@@ -1,0 +1,48 @@
+import "../../src/core/Config.try";
+import "../../src/util/Fs.try";
+use TrypSSG.Core.Config;
+use TrypSSG.Util.Fs;
+
+describe("Config", fn() {
+    it("should apply sensible defaults when values are omitted", fn() {
+        let cfg = Config({}, "my-site");
+        assertEq(cfg.title, "Untitled site");
+        assertEq(cfg.lang, "en");
+        assertEq(cfg.contentDir, "content");
+        assertEq(cfg.outDir, "dist");
+        assertEq(cfg.assetsDir, "static");
+        assertEq(cfg.minify, false);
+        assertEq(cfg.cache, true);
+        assertEq(cfg.path("content"), "my-site/content");
+        assertEq(cfg.path("/abs/dir"), "/abs/dir");
+    });
+
+    it("should extract basePath and strip trailing slashes", fn() {
+        let cfg = Config({"baseUrl": "https://example.org/docs///"}, ".");
+        assertEq(cfg.baseUrl, "https://example.org/docs");
+        assertEq(cfg.basePath(), "/docs");
+
+        let rootCfg = Config({"baseUrl": "https://example.org/"}, ".");
+        assertEq(rootCfg.basePath(), "");
+    });
+
+    it("should load from file, fallback when missing, and report invalid JSON", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+
+        let missing = Config::fromFile(tmp + "/none.json", tmp);
+        assertEq(missing["error"], nil);
+        assertEq(missing["config"].title, "Untitled site");
+
+        Fs::write(tmp + "/trypssg.json", Json.stringify({"title": "Docs", "minify": true}));
+        let ok = Config::fromFile(tmp + "/trypssg.json", tmp);
+        assertEq(ok["error"], nil);
+        assertEq(ok["config"].title, "Docs");
+        assertEq(ok["config"].minify, true);
+
+        Fs::write(tmp + "/bad.json", "{broken");
+        let bad = Config::fromFile(tmp + "/bad.json", tmp);
+        assert(bad["error"] != nil);
+
+        Fs::removeDir(tmp);
+    });
+});
