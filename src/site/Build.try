@@ -1,10 +1,8 @@
 namespace TrypSSG.Site;
 import "../core/Config.try";
 import "../core/Router.try";
-import "Layouts.try";
-fn loadDocLayout() { import "DocLayout.try"; }
-loadDocLayout();
-import "LayoutRegistry.try";
+fn loadLayouts() { import "LayoutRegistry.try"; }
+loadLayouts();
 // Compile heavy modules in separate bytecode chunks (8-bit closure indices).
 fn loadMarkdown() { import "../markdown/Markdown.try"; }
 loadMarkdown();
@@ -117,7 +115,7 @@ class Build {
 
     static fn run(config, hooks = nil, extraSources = nil, layouts = nil) {
         let lifecycle = hooks == nil ? Hooks() : hooks;
-        let registry = layouts == nil ? LayoutRegistry() : layouts;
+        let registry = layouts == nil ? LayoutRegistry::create() : layouts;
         lifecycle.run("onBeforeBuild", {"config": config});
         let chain = TransformerChain();
         for (let name in config.plugins) {
