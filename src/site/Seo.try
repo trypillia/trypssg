@@ -1,6 +1,6 @@
 namespace TrypSSG.Site;
 
-import "Html.try";
+import "../html/Html.try";
 use TrypSSG.Html.Escape;
 
 class Seo {
