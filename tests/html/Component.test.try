@@ -1,0 +1,29 @@
+import "../../src/html/H.try";
+import "../../src/html/Component.try";
+use TrypSSG.Html.H;
+use TrypSSG.Html.Component;
+
+class Card < Component {
+    let heading;
+    let body;
+
+    fn init(heading, body) {
+        this.nodeType = "component";
+        this.heading = heading;
+        this.body = body;
+    }
+
+    fn build() {
+        return H::section([["class", "card"]], [
+            H::h2([], [H::text(this.heading)]),
+            H::p([], [H::text(this.body)])
+        ]);
+    }
+}
+
+describe("Component", fn() {
+    it("should render nested Component instances inside HTML trees", fn() {
+        let page = H::div([["class", "grid"]], [Card("Hello", "World")]);
+        assertEq(page.render(), "<div class=\"grid\"><section class=\"card\"><h2>Hello</h2><p>World</p></section></div>");
+    });
+});
