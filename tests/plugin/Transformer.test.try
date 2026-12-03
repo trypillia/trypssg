@@ -1,0 +1,22 @@
+import "../../src/plugin/Transformer.try";
+use TrypSSG.Plugin.Transformer;
+use TrypSSG.Plugin.TransformerChain;
+
+class AppendTransformer implements Transformer {
+    let suffix;
+    fn init(s) { this.suffix = s; }
+    fn transform(page) { page["html"] = page["html"] + this.suffix; }
+}
+
+describe("TransformerChain", fn() {
+    it("should apply transformers sequentially in registration order", fn() {
+        let chain = TransformerChain();
+        assertEq(chain.count(), 0);
+        chain.add(AppendTransformer("-A"));
+        chain.add(AppendTransformer("-B"));
+        assertEq(chain.count(), 2);
+
+        let page = chain.apply({"html": "start"});
+        assertEq(page["html"], "start-A-B");
+    });
+});
