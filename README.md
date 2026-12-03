@@ -1,53 +1,53 @@
 # TrypSSG
 
-Генератор статичних сайтів (SSG), повністю написаний мовою програмування **Trypillia**.
+A static site generator (SSG) written entirely in the **Trypillia** programming language.
 
-## Можливості
+## Features
 
-- **Контент і метадані:** Markdown (заголовки, таблиці GFM, списки, блоки коду, цитати, інлайн-форматування) та Frontmatter у форматах **YAML** (`---`), **TOML** (`+++`) і **JSON** (`{ ... }`).
-- **Файлова маршрутизація:** чисті URL (`content/guide/start.md` → `dist/guide/start/index.html`), підтримка `slug`, `order` і `draft`.
-- **HTML-дерево та компоненти:** декларативна побудова HTML на базі ООП Trypillia (`Element`, `Text`, `H`) з автоматичним екрануванням.
-- **Навігація та колекції:** дерево сайдбару, хлібні крихти, переходи «Попередня / Наступна», групування за `tags` і `category`, автоматичні сторінки тегів (`dist/tags/<slug>/index.html`).
-- **Плагіни та трансформери:**
-  - `toc` — генерація змісту сторінки з заголовків;
-  - `heading-anchors` — автоматичні якірні посилання на заголовки;
-  - `highlight` — вбудована підсвітка синтаксису (зокрема для Trypillia, JS, JSON, Bash);
-  - хуки життєвого циклу (`onBeforeBuild`, `onPageParsed`, `onAfterRender`, `onBuildComplete`) через `Hooks` і `interface Plugin`.
-- **Джерела даних (`abstract class DataSource`):** локальні `.md`-файли (`MarkdownFileSource`) та зовнішні JSON-файли або HTTP(S) API (`JsonDataSource`).
-- **Dev-сервер:** вбудований HTTP-сервер на нативному `Socket` з автоматичною перезбіркою при змінах і live reload.
-- **Оптимізація та SEO:** інкрементальне кешування сторінок (`.trypssg-cache.json`), мініфікація HTML і CSS, детермінована атомарна збірка, автоматичні `404.html`, `robots.txt`, `sitemap.xml` та `rss.xml`.
+- **Content & Metadata:** Markdown (headings, GFM tables, lists, fenced code blocks, blockquotes, inline formatting) and Frontmatter in **YAML** (`---`), **TOML** (`+++`), and **JSON** (`{ ... }`) formats.
+- **File-based Routing:** Clean URLs (`content/guide/start.md` → `dist/guide/start/index.html`) with support for `slug`, `order`, and `draft`.
+- **HTML Object Tree & Components:** Declarative HTML generation built on Trypillia OOP (`Element`, `Text`, `H`) with automatic HTML escaping.
+- **Navigation & Collections:** Nested sidebar tree, breadcrumbs, previous/next pagination, grouping by `tags` and `category`, and automatic tag archive pages (`dist/tags/<slug>/index.html`).
+- **Plugins & Transformers:**
+  - `toc` — generates a table of contents from page headings;
+  - `heading-anchors` — adds anchor links to headings;
+  - `highlight` — built-in syntax highlighting (including Trypillia, JS, JSON, and Bash);
+  - lifecycle hooks (`onBeforeBuild`, `onPageParsed`, `onAfterRender`, `onBuildComplete`) via `Hooks` and `interface Plugin`.
+- **Data Sources (`abstract class DataSource`):** Local `.md` files (`MarkdownFileSource`) and external JSON files or HTTP(S) APIs (`JsonDataSource`).
+- **Dev Server:** Built-in HTTP server using native `Socket` with automatic rebuilds on file changes and live reload.
+- **Optimization & SEO:** Incremental page caching (`.trypssg-cache.json`), HTML and CSS minification, deterministic atomic builds, and automatic `404.html`, `robots.txt`, `sitemap.xml`, and `rss.xml`.
 
-## Швидкий старт
+## Quick Start
 
-Створити новий сайт:
+Initialize a new site:
 
 ```bash
 trypillia main.try init my-site
 ```
 
-Зібрати сайт у `my-site/dist/`:
+Build the site into `my-site/dist/`:
 
 ```bash
 trypillia main.try build my-site
 ```
 
-Запустити локальний dev-сервер із live reload:
+Start the local dev server with live reload:
 
 ```bash
 trypillia main.try serve my-site --port 8000
-# або
+# or
 trypillia main.try dev my-site --port 8000
 ```
 
-## Конфігурація (`trypssg.json`)
+## Configuration (`trypssg.json`)
 
-Усі поля необов’язкові:
+All fields are optional:
 
 ```json
 {
   "title": "My Docs",
-  "description": "Документація проєкту",
-  "lang": "uk",
+  "description": "Project documentation",
+  "lang": "en",
   "baseUrl": "https://example.org/docs",
   "contentDir": "content",
   "assetsDir": "static",
@@ -62,50 +62,50 @@ trypillia main.try dev my-site --port 8000
 }
 ```
 
-## Формати Frontmatter
+## Frontmatter Formats
 
 **YAML:**
 ```markdown
 ---
-title: Швидкий старт
+title: Getting Started
 order: 1
 tags: [trypillia, guide]
 draft: false
 ---
-# Контент сторінки
+# Page content
 ```
 
 **TOML:**
 ```markdown
 +++
-title = "Швидкий старт"
+title = "Getting Started"
 order = 1
 tags = ["trypillia", "guide"]
 +++
-# Контент сторінки
+# Page content
 ```
 
 **JSON:**
 ```markdown
 {
-  "title": "Швидкий старт",
+  "title": "Getting Started",
   "order": 1,
   "tags": ["trypillia", "guide"]
 }
-# Контент сторінки
+# Page content
 ```
 
-## Структура проєкту
+## Project Structure
 
 ```text
 trypssg/
-├── main.try            # Точка входу CLI (init, build, serve, dev)
-├── tryp.json           # Маніфест пакета Trypillia
+├── main.try            # CLI entry point (init, build, serve, dev)
+├── tryp.json           # Trypillia package manifest
 └── src/
     ├── content/        # Frontmatter, DataSource (Markdown, JSON/API)
     ├── core/           # Config, Router, BuildCache
-    ├── html/           # Html (DOM-дерево, екранування), H (хелпери тегів)
-    ├── markdown/       # Блоковий та інлайн-парсери Markdown
+    ├── html/           # Html (DOM tree, escaping), H (tag helpers)
+    ├── markdown/       # Block and inline Markdown parsers
     ├── optimize/       # Minifier (HTML, CSS)
     ├── plugin/         # Hooks, Transformer, Toc, HeadingAnchors, SyntaxHighlighter
     ├── site/           # Build, DevServer, DocLayout, Navigation, Collections, Seo, Initializer
