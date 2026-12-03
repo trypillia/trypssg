@@ -1,0 +1,27 @@
+namespace TrypSSG.Site;
+
+import "Html.try";
+use TrypSSG.Html.Escape;
+
+class Seo {
+    static fn origin(baseUrl, basePath) {
+        return String.substring(baseUrl, 0, String.length(baseUrl) - String.length(basePath));
+    }
+
+    static fn sitemap(baseUrl, basePath, pages) {
+        if (baseUrl == "") { return nil; }
+        let origin = Seo::origin(baseUrl, basePath);
+        let out = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            + "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
+        for (let page in pages) {
+            out = out + "  <url><loc>" + Escape::html(origin + page["url"]) + "</loc></url>\n";
+        }
+        return out + "</urlset>\n";
+    }
+
+    static fn robots(baseUrl) {
+        let out = "User-agent: *\nAllow: /\n";
+        if (baseUrl != "") { out = out + "\nSitemap: " + baseUrl + "/sitemap.xml\n"; }
+        return out;
+    }
+}
