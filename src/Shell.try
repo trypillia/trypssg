@@ -1,0 +1,9 @@
+namespace TrypSSG.Util;
+
+// Helpers for building safe shell command lines.
+class Shell {
+    // Wraps a value in single quotes so the shell treats it as one literal argument.
+    static fn quote(value) {
+        return "'" + String.replace(value, "'", "'\\''") + "'";
+    }
+}
