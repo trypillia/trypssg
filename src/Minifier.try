@@ -1,0 +1,161 @@
+namespace TrypSSG.Optimize;
+
+// Deterministic HTML and CSS minifier.
+// Preserves whitespace inside <pre>, <code>, <script>, and <style> blocks.
+class Minifier {
+    static fn isSpace(ch) {
+        return ch == " " || ch == "\t" || ch == "\n" || ch == "\r";
+    }
+
+    static fn minifySegment(text) {
+        let out = [];
+        let i = 0;
+        let n = String.length(text);
+        let pendingSpace = false;
+        let lastTagClose = false;
+
+        while (i < n) {
+            let ch = String.substring(text, i, 1);
+
+            // Strip HTML comments <!-- ... -->
+            if (ch == "<" && i + 4 <= n && String.substring(text, i, 4) == "<!--") {
+                let rest = String.substring(text, i + 4, n - i - 4);
+                let end = String.indexOf(rest, "-->");
+                if (end >= 0) {
+                    i = i + 4 + end + 3;
+                    continue;
+                }
+            }
+
+            if (Minifier::isSpace(ch)) {
+                pendingSpace = true;
+                i = i + 1;
+                continue;
+            }
+
+            if (pendingSpace) {
+                if (!(lastTagClose && ch == "<") && List.length(out) > 0) {
+                    List.push(out, " ");
+                }
+                pendingSpace = false;
+            }
+
+            List.push(out, ch);
+            lastTagClose = (ch == ">");
+            i = i + 1;
+        }
+        return List.join(out, "");
+    }
+
+    static fn findNextProtected(html, pos) {
+        let tags = ["<pre", "<code", "<script", "<style"];
+        let bestAt = -1;
+        let bestTag = nil;
+        let rest = String.substring(html, pos, String.length(html) - pos);
+        let lower = String.toLowerCase(rest);
+
+        for (let tag in tags) {
+            let at = String.indexOf(lower, tag);
+            if (at >= 0 && (bestAt < 0 || at < bestAt)) {
+                bestAt = at;
+                bestTag = tag;
+            }
+        }
+        if (bestAt < 0) { return nil; }
+        let closeName = "</" + String.substring(bestTag, 1, String.length(bestTag) - 1) + ">";
+        return { "at": bestAt, "close": closeName };
+    }
+
+    static fn html(source) {
+        let out = [];
+        let pos = 0;
+        let total = String.length(source);
+
+        while (pos < total) {
+            let found = Minifier::findNextProtected(source, pos);
+            if (found == nil) {
+                let tail = String.substring(source, pos, total - pos);
+                List.push(out, Minifier::minifySegment(tail));
+                break;
+            }
+            let at = found["at"];
+            if (at > 0) {
+                let before = String.substring(source, pos, at);
+                List.push(out, Minifier::minifySegment(before));
+            }
+            let blockStart = pos + at;
+            let rest = String.substring(source, blockStart, total - blockStart);
+            let closeAt = String.indexOf(String.toLowerCase(rest), found["close"]);
+            if (closeAt < 0) {
+                List.push(out, rest);
+                break;
+            }
+            let closeLen = String.length(found["close"]);
+            List.push(out, String.substring(rest, 0, closeAt + closeLen));
+            pos = blockStart + closeAt + closeLen;
+        }
+        return String.trim(List.join(out, ""));
+    }
+
+    static fn css(source) {
+        let out = [];
+        let i = 0;
+        let n = String.length(source);
+        let pendingSpace = false;
+        let inString = "";
+
+        while (i < n) {
+            let ch = String.substring(source, i, 1);
+
+            if (inString != "") {
+                List.push(out, ch);
+                if (ch == "\\" && i + 1 < n) {
+                    i = i + 1;
+                    List.push(out, String.substring(source, i, 1));
+                } else if (ch == inString) {
+                    inString = "";
+                }
+                i = i + 1;
+                continue;
+            }
+
+            if (ch == "\"" || ch == "'") {
+                if (pendingSpace && List.length(out) > 0) { List.push(out, " "); }
+                pendingSpace = false;
+                inString = ch;
+                List.push(out, ch);
+                i = i + 1;
+                continue;
+            }
+
+            // Strip /* ... */ comments
+            if (ch == "/" && i + 1 < n && String.substring(source, i + 1, 1) == "*") {
+                let rest = String.substring(source, i + 2, n - i - 2);
+                let end = String.indexOf(rest, "*/");
+                if (end >= 0) {
+                    i = i + 2 + end + 2;
+                    continue;
+                }
+            }
+
+            if (Minifier::isSpace(ch)) {
+                pendingSpace = true;
+                i = i + 1;
+                continue;
+            }
+
+            let isPunct = ch == "\{" || ch == "\}" || ch == ":" || ch == ";" || ch == ",";
+            if (pendingSpace && !isPunct && List.length(out) > 0) {
+                let prev = out[List.length(out) - 1];
+                let prevPunct = prev == "\{" || prev == "\}" || prev == ":" || prev == ";" || prev == ",";
+                if (!prevPunct) {
+                    List.push(out, " ");
+                }
+            }
+            pendingSpace = false;
+            List.push(out, ch);
+            i = i + 1;
+        }
+        return String.trim(List.join(out, ""));
+    }
+}
