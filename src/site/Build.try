@@ -3,6 +3,7 @@ import "../core/Config.try";
 import "../core/Router.try";
 fn loadDocLayout() { import "DocLayout.try"; }
 loadDocLayout();
+import "LayoutRegistry.try";
 // Compile heavy modules in separate bytecode chunks (8-bit closure indices).
 fn loadMarkdown() { import "../markdown/Markdown.try"; }
 loadMarkdown();
@@ -38,6 +39,7 @@ use TrypSSG.Markdown.Markdown;
 use TrypSSG.Util.Fs;
 use TrypSSG.Util.Shell;
 use TrypSSG.Site.DocLayout;
+use TrypSSG.Site.LayoutRegistry;
 
 class Build {
     static fn groups(pages) {
@@ -112,8 +114,9 @@ class Build {
         pages[index] = page;
     }
 
-    static fn run(config, hooks = nil, extraSources = nil) {
+    static fn run(config, hooks = nil, extraSources = nil, layouts = nil) {
         let lifecycle = hooks == nil ? Hooks() : hooks;
+        let registry = layouts == nil ? LayoutRegistry() : layouts;
         lifecycle.run("onBeforeBuild", {"config": config});
         let chain = TransformerChain();
         for (let name in config.plugins) {
@@ -200,7 +203,7 @@ class Build {
         let stage = OS.exec("mktemp -d -- " + Shell::quote(output + ".stage.XXXXXXXX"));
         if (!stage.isOk) { return "Cannot stage output beside " + output; }
         let temp = String.trim(stage.value);
-        let problem = Build::writeSite(temp, assets, pages, tree, tags, config, lifecycle);
+        let problem = Build::writeSite(temp, assets, pages, tree, tags, config, lifecycle, registry);
         if (problem == nil) {
             let q = Shell::quote(output);
             let t = Shell::quote(temp);
@@ -222,7 +225,7 @@ class Build {
         return html;
     }
 
-    static fn writeSite(temp, assets, pages, tree, tags, config, lifecycle) {
+    static fn writeSite(temp, assets, pages, tree, tags, config, lifecycle, registry) {
         if (Fs::isDir(assets)) {
             if (!Fs::copyDir(assets, temp)) { return "Cannot copy assets from " + assets; }
             if (Fs::isFile(temp + "/.trypssg-output")) { return "Reserved asset: .trypssg-output"; }
@@ -238,7 +241,12 @@ class Build {
         for (let page in pages) {
             let path = temp + "/" + page["output"];
             if (Fs::isFile(path)) { return "Asset conflicts with page: " + page["output"]; }
-            let rendered = lifecycle.run("onAfterRender", {"page": page, "html": DocLayout::render(config, page, tree, flat)});
+            let layoutName = Config::pick(page["meta"], "layout", config.defaultLayout);
+            if (!registry.has(layoutName)) {
+                return page["source"] + ": unknown layout '" + layoutName + "'";
+            }
+            let pageHtml = registry.render(layoutName, {"config": config, "page": page, "groups": tree, "flat": flat});
+            let rendered = lifecycle.run("onAfterRender", {"page": page, "html": pageHtml});
             if (!Fs::write(path, Build::maybeMinifyHtml(config, rendered["html"]))) {
                 return "Cannot write " + page["output"];
             }
