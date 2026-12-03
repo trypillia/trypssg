@@ -12,6 +12,10 @@ use TrypSSG.Site.BlogLayout;
 class LayoutRegistry {
     let layouts;
 
+    static fn create() {
+        return LayoutRegistry();
+    }
+
     fn init() {
         this.layouts = {};
         this.register("docs", fn(ctx) {
