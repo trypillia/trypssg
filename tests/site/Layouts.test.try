@@ -35,6 +35,43 @@ describe("Layouts", fn() {
         assertEq(registry.render("custom", ctx), "<custom>Release</custom>");
     });
 
+    it("should render landing layout with hero, feature cards, header nav, and footer", fn() {
+        let cfg = Config({
+            "title": "Acme Corp",
+            "baseUrl": "https://acme.test/site",
+            "nav": [{"label": "Services", "url": "/services/"}],
+            "footer": {"text": "Copyright Acme", "links": [{"label": "Privacy", "url": "/privacy/"}]}
+        }, ".");
+        let page = {
+            "source": "index.md", "group": false, "url": "/site/", "title": "Home",
+            "html": "<p>About us</p>",
+            "meta": {
+                "layout": "landing",
+                "heroTitle": "Build Faster",
+                "heroSubtitle": "Modern solutions",
+                "ctaText": "Contact Us",
+                "ctaUrl": "/contact/",
+                "features": [
+                    {"title": "Fast", "description": "Zero overhead"},
+                    {"title": "Reliable", "description": "99.99% uptime"}
+                ]
+            }
+        };
+        let registry = LayoutRegistry();
+        assertEq(registry.has("landing"), true);
+        let html = registry.render("landing", {"config": cfg, "page": page, "groups": {"/": [page]}, "flat": [page]});
+        assert(String.indexOf(html, "class=\"site-nav\"") >= 0);
+        assert(String.indexOf(html, "href=\"/site/services/\"") >= 0);
+        assert(String.indexOf(html, "class=\"hero\"") >= 0);
+        assert(String.indexOf(html, "<h1>Build Faster</h1>") >= 0);
+        assert(String.indexOf(html, "href=\"/site/contact/\"") >= 0);
+        assert(String.indexOf(html, "class=\"feature-card\"") >= 0);
+        assert(String.indexOf(html, "Zero overhead") >= 0);
+        assert(String.indexOf(html, "class=\"site-footer\"") >= 0);
+        assert(String.indexOf(html, "Copyright Acme") >= 0);
+        assert(String.indexOf(html, "href=\"/site/privacy/\"") >= 0);
+    });
+
     it("should select layout from frontmatter and report unknown layouts during build", fn() {
         let tmp = String.trim(OS.exec("mktemp -d").value);
         Fs::write(tmp + "/content/index.md", "---\ntitle: Landing\nlayout: page\n---\n# Landing\n");
