@@ -1,0 +1,27 @@
+namespace TrypSSG.Plugin;
+
+import "Transformer.try";
+import "H.try";
+use TrypSSG.Plugin.Transformer;
+use TrypSSG.Html.H;
+
+class TocTransformer implements Transformer {
+    let minLevel;
+    let maxLevel;
+    fn init(minLevel = 2, maxLevel = 3) {
+        this.minLevel = minLevel;
+        this.maxLevel = maxLevel;
+    }
+
+    fn transform(page) {
+        let items = [];
+        for (let heading in page["headings"]) {
+            let level = heading["level"];
+            if (level < this.minLevel || level > this.maxLevel) { continue; }
+            List.push(items, H::li([["class", "toc-level-" + level]],
+                [H::a([["href", "#" + heading["id"]]], [H::text(heading["text"])])]));
+        }
+        page["toc"] = List.length(items) < 2 ? "" :
+            H::nav([["class", "toc"], ["aria-label", "On this page"]], [H::ul([], items)]).render();
+    }
+}
