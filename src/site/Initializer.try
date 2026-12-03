@@ -1,6 +1,6 @@
 namespace TrypSSG.Site;
 
-import "Shell.try";
+import "../util/Shell.try";
 use TrypSSG.Util.Shell;
 
 class Initializer {
