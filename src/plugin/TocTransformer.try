@@ -21,7 +21,13 @@ class TocTransformer implements Transformer {
             List.push(items, H::li([["class", "toc-level-" + level]],
                 [H::a([["href", "#" + heading["id"]]], [H::text(heading["text"])])]));
         }
-        page["toc"] = List.length(items) < 2 ? "" :
-            H::nav([["class", "toc"], ["aria-label", "On this page"]], [H::ul([], items)]).render();
+        if (List.length(items) < 2) {
+            page["tocNode"] = nil;
+            page["toc"] = "";
+            return;
+        }
+        let nav = H::nav([["class", "toc"], ["aria-label", "On this page"]], [H::ul([], items)]);
+        page["tocNode"] = nav;
+        page["toc"] = nav.render();
     }
 }
