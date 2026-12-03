@@ -5,8 +5,9 @@ import "Layouts.try";
 use TrypSSG.Site.DocLayout;
 use TrypSSG.Site.PageLayout;
 use TrypSSG.Site.BlogLayout;
+use TrypSSG.Site.LandingLayout;
 
-// Registry mapping layout names ("docs", "page", "blog", or custom) to renderers.
+// Registry mapping layout names ("docs", "page", "blog", "landing", or custom) to renderers.
 // A handler receives ctx = { "config", "page", "groups", "flat" } and returns
 // either an HTML string or a Renderable/Component.
 class LayoutRegistry {
@@ -26,6 +27,9 @@ class LayoutRegistry {
         });
         this.register("blog", fn(ctx) {
             return BlogLayout(ctx["config"], ctx["page"], ctx["flat"]).render();
+        });
+        this.register("landing", fn(ctx) {
+            return LandingLayout(ctx["config"], ctx["page"]).render();
         });
     }
 
