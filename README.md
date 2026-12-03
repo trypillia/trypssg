@@ -132,6 +132,62 @@ class LandingLayout < Component {
 }
 ```
 
+## Deploying to GitHub Pages
+
+1. Set `baseUrl` in `trypssg.json` (for project sites, include the repository path, e.g. `"https://username.github.io/my-site"`).
+2. Enable **Settings → Pages → Source: GitHub Actions** in your site repository.
+3. Add `.github/workflows/pages.yml`:
+
+```yaml
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: trypillia/setup-trypillia@v2
+        with:
+          version: 'latest'
+
+      - name: Fetch TrypSSG
+        run: git clone --depth 1 https://github.com/trypillia/trypssg.git /tmp/trypssg
+
+      - name: Build site
+        run: trypillia /tmp/trypssg/main.try build .
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+```
+
+TrypSSG automatically emits `.nojekyll` and `404.html` into `dist/`.
+
 ## Testing
 
 Run the full unit and integration test suite with `trypillia-test`:
