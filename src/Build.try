@@ -1,11 +1,11 @@
 namespace TrypSSG.Site;
 import "Config.try";
 import "Router.try";
+import "DocLayout.try";
 // Compile the Markdown module in its own bytecode chunk (8-bit closure indices).
 fn loadMarkdown() { import "Markdown.try"; }
 loadMarkdown();
 import "Frontmatter.try";
-import "DocLayout.try";
 use TrypSSG.Core.Config;
 use TrypSSG.Core.Router;
 use TrypSSG.Content.Frontmatter;
