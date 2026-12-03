@@ -1,0 +1,62 @@
+name: TrypSSG CI Workflow
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Trypillia
+        uses: trypillia/setup-trypillia@v2
+        with:
+          version: 'latest'
+
+      - name: Upload Trypillia Binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: trypillia-binaries
+          path: ~/.local/bin/trypillia*
+          retention-days: 1
+
+      - name: Run Tests
+        run: trypillia-test --coverage --coverage-dir src/ tests/
+
+      - name: Upload coverage reports to Codecov
+        uses: codecov/codecov-action@v7
+        with:
+          files: ./coverage.info
+
+  build:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download Trypillia Binaries
+        uses: actions/download-artifact@v8
+        with:
+          name: trypillia-binaries
+          path: ~/.local/bin/
+
+      - name: Setup Trypillia (From Artifact)
+        run: |
+          chmod +x ~/.local/bin/trypillia*
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Build TrypSSG binary
+        run: trypillia build main.try trypssg
+
+      - name: Upload Binary Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: trypssg-linux-amd64
+          path: trypssg
+          retention-days: 7
