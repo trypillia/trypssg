@@ -1,0 +1,67 @@
+namespace TrypSSG.Html;
+
+load "Html.try";
+use TrypSSG.Html.Element;
+use TrypSSG.Html.Text;
+use TrypSSG.Html.Raw;
+use TrypSSG.Html.Fragment;
+
+// Short constructors for HTML nodes, so pages read like markup:
+//   H::div([["class", "box"]], [H::h1([], [H::text("Hi")])])
+// Attributes are a list of [name, value] pairs; children are a list of nodes.
+class H {
+    static fn text(content) { return Text(content); }
+    static fn raw(html) { return Raw(html); }
+    static fn fragment(children) { return Fragment(children); }
+    static fn el(tag, attrs, children) { return Element(tag, attrs, children); }
+    static fn voidEl(tag, attrs) { return Element(tag, attrs, [], true); }
+
+    static fn html(attrs, children) { return Element("html", attrs, children); }
+    static fn head(attrs, children) { return Element("head", attrs, children); }
+    static fn body(attrs, children) { return Element("body", attrs, children); }
+    static fn title(attrs, children) { return Element("title", attrs, children); }
+    static fn header(attrs, children) { return Element("header", attrs, children); }
+    static fn footer(attrs, children) { return Element("footer", attrs, children); }
+    static fn main(attrs, children) { return Element("main", attrs, children); }
+    static fn nav(attrs, children) { return Element("nav", attrs, children); }
+    static fn aside(attrs, children) { return Element("aside", attrs, children); }
+    static fn section(attrs, children) { return Element("section", attrs, children); }
+    static fn article(attrs, children) { return Element("article", attrs, children); }
+    static fn div(attrs, children) { return Element("div", attrs, children); }
+    static fn span(attrs, children) { return Element("span", attrs, children); }
+    static fn p(attrs, children) { return Element("p", attrs, children); }
+    static fn a(attrs, children) { return Element("a", attrs, children); }
+    static fn h1(attrs, children) { return Element("h1", attrs, children); }
+    static fn h2(attrs, children) { return Element("h2", attrs, children); }
+    static fn h3(attrs, children) { return Element("h3", attrs, children); }
+    static fn h4(attrs, children) { return Element("h4", attrs, children); }
+    static fn h5(attrs, children) { return Element("h5", attrs, children); }
+    static fn h6(attrs, children) { return Element("h6", attrs, children); }
+    static fn ul(attrs, children) { return Element("ul", attrs, children); }
+    static fn ol(attrs, children) { return Element("ol", attrs, children); }
+    static fn li(attrs, children) { return Element("li", attrs, children); }
+    static fn pre(attrs, children) { return Element("pre", attrs, children); }
+    static fn code(attrs, children) { return Element("code", attrs, children); }
+    static fn blockquote(attrs, children) { return Element("blockquote", attrs, children); }
+    static fn table(attrs, children) { return Element("table", attrs, children); }
+    static fn thead(attrs, children) { return Element("thead", attrs, children); }
+    static fn tbody(attrs, children) { return Element("tbody", attrs, children); }
+    static fn tr(attrs, children) { return Element("tr", attrs, children); }
+    static fn th(attrs, children) { return Element("th", attrs, children); }
+    static fn td(attrs, children) { return Element("td", attrs, children); }
+    static fn button(attrs, children) { return Element("button", attrs, children); }
+    static fn script(attrs, children) { return Element("script", attrs, children); }
+    static fn style(attrs, children) { return Element("style", attrs, children); }
+    static fn time(attrs, children) { return Element("time", attrs, children); }
+    static fn details(attrs, children) { return Element("details", attrs, children); }
+    static fn summary(attrs, children) { return Element("summary", attrs, children); }
+    static fn strong(attrs, children) { return Element("strong", attrs, children); }
+    static fn em(attrs, children) { return Element("em", attrs, children); }
+    static fn label(attrs, children) { return Element("label", attrs, children); }
+    static fn meta(attrs = []) { return Element("meta", attrs, [], true); }
+    static fn link(attrs = []) { return Element("link", attrs, [], true); }
+    static fn img(attrs = []) { return Element("img", attrs, [], true); }
+    static fn br(attrs = []) { return Element("br", attrs, [], true); }
+    static fn hr(attrs = []) { return Element("hr", attrs, [], true); }
+    static fn input(attrs = []) { return Element("input", attrs, [], true); }
+}
