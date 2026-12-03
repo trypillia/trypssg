@@ -4,6 +4,7 @@ namespace TrypSSG.Content;
 // metadata. Supported formats:
 //   --- ... ---   YAML subset: "key: value", inline lists, "- item" blocks
 //   +++ ... +++   TOML subset: "key = value", inline lists
+//   { ... }       JSON object block
 // Scalars: quoted strings, true/false, null, numbers, plain strings.
 //
 // parse() returns a map: { "data": map, "body": string, "bodyLine": number,
@@ -78,11 +79,12 @@ class Frontmatter {
         return v;
     }
 
-    // Finds the delimiter ("---" or "+++") if the file starts with one.
+    // Finds the delimiter ("---", "+++", or "{") if the file starts with one.
     static fn detectFormat(firstLine) {
         let t = String.trim(firstLine);
         if (t == "---") { return "yaml"; }
         if (t == "+++") { return "toml"; }
+        if (String.startsWith(t, "\{")) { return "json"; }
         return nil;
     }
 
@@ -90,11 +92,72 @@ class Frontmatter {
         return { "data": {}, "body": "", "bodyLine": 1, "error": { "line": line, "message": message } };
     }
 
+    static fn parseJsonBlock(lines) {
+        let rawLines = [];
+        let depth = 0;
+        let inString = false;
+        let escaped = false;
+        let closed = false;
+        let i = 0;
+        let total = List.length(lines);
+
+        while (i < total) {
+            let line = lines[i];
+            List.push(rawLines, line);
+            i = i + 1;
+            for (let ch in line) {
+                if (inString) {
+                    if (escaped) {
+                        escaped = false;
+                    } else if (ch == "\\") {
+                        escaped = true;
+                    } else if (ch == "\"") {
+                        inString = false;
+                    }
+                } else {
+                    if (ch == "\"") {
+                        inString = true;
+                    } else if (ch == "\{") {
+                        depth = depth + 1;
+                    } else if (ch == "\}") {
+                        depth = depth - 1;
+                    }
+                }
+            }
+            if (depth == 0 && !inString) {
+                closed = true;
+                break;
+            }
+        }
+
+        if (!closed) {
+            return Frontmatter::fail(1, "JSON frontmatter block is not closed with \}");
+        }
+
+        let raw = List.join(rawLines, "\n");
+        let data = Json.parse(raw);
+        let compact = String.replace(String.replace(String.trim(raw), " ", ""), "\n", "");
+        let looksEmpty = compact == "\{\}";
+        if (List.length(Map.keys(data)) == 0 && !looksEmpty) {
+            return Frontmatter::fail(1, "Invalid JSON in frontmatter");
+        }
+
+        let rest = [];
+        while (i < total) {
+            List.push(rest, lines[i]);
+            i = i + 1;
+        }
+        return { "data": data, "body": List.join(rest, "\n"), "bodyLine": total - List.length(rest) + 1, "error": nil };
+    }
+
     static fn parse(source) {
         let lines = String.split(source, "\n");
         let format = Frontmatter::detectFormat(lines[0]);
         if (format == nil) {
             return { "data": {}, "body": source, "bodyLine": 1, "error": nil };
+        }
+        if (format == "json") {
+            return Frontmatter::parseJsonBlock(lines);
         }
 
         let delimiter = format == "yaml" ? "---" : "+++";
