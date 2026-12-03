@@ -52,7 +52,7 @@ class Minifier {
         let bestAt = -1;
         let bestTag = nil;
         let rest = String.substring(html, pos, String.length(html) - pos);
-        let lower = String.toLowerCase(rest);
+        let lower = String.toLower(rest);
 
         for (let tag in tags) {
             let at = String.indexOf(lower, tag);
@@ -85,7 +85,7 @@ class Minifier {
             }
             let blockStart = pos + at;
             let rest = String.substring(source, blockStart, total - blockStart);
-            let closeAt = String.indexOf(String.toLowerCase(rest), found["close"]);
+            let closeAt = String.indexOf(String.toLower(rest), found["close"]);
             if (closeAt < 0) {
                 List.push(out, rest);
                 break;
