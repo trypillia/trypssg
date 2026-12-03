@@ -1,6 +1,6 @@
 namespace TrypSSG.Html;
 
-load "Html.try";
+import "Html.try";
 use TrypSSG.Html.Element;
 use TrypSSG.Html.Text;
 use TrypSSG.Html.Raw;
