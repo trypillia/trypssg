@@ -48,11 +48,11 @@ class SyntaxHighlighter implements Transformer {
     }
 
     static fn isDigit(ch) {
-        return ch >= "0" && ch <= "9";
+        return ch != "" && String.indexOf("0123456789", ch) >= 0;
     }
 
     static fn isIdentStart(ch) {
-        return (ch >= "a" && ch <= "z") || (ch >= "A" && ch <= "Z") || ch == "_";
+        return ch != "" && String.indexOf("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_", ch) >= 0;
     }
 
     static fn isIdentChar(ch) {
@@ -60,7 +60,7 @@ class SyntaxHighlighter implements Transformer {
     }
 
     static fn isUpper(ch) {
-        return ch >= "A" && ch <= "Z";
+        return ch != "" && String.indexOf("ABCDEFGHIJKLMNOPQRSTUVWXYZ", ch) >= 0;
     }
 
     static fn span(kind, text) {
