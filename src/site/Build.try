@@ -1,21 +1,21 @@
 namespace TrypSSG.Site;
-import "Config.try";
-import "Router.try";
+import "../core/Config.try";
+import "../core/Router.try";
 fn loadDocLayout() { import "DocLayout.try"; }
 loadDocLayout();
 // Compile heavy modules in separate bytecode chunks (8-bit closure indices).
-fn loadMarkdown() { import "Markdown.try"; }
+fn loadMarkdown() { import "../markdown/Markdown.try"; }
 loadMarkdown();
-fn loadFrontmatter() { import "Frontmatter.try"; }
+fn loadFrontmatter() { import "../content/Frontmatter.try"; }
 loadFrontmatter();
-import "Hooks.try";
-import "HeadingAnchors.try";
-import "TocTransformer.try";
-import "SyntaxHighlighter.try";
-import "DataSource.try";
-fn loadBuildCache() { import "BuildCache.try"; }
+import "../plugin/Hooks.try";
+import "../plugin/HeadingAnchors.try";
+import "../plugin/TocTransformer.try";
+import "../plugin/SyntaxHighlighter.try";
+import "../content/DataSource.try";
+fn loadBuildCache() { import "../core/BuildCache.try"; }
 loadBuildCache();
-fn loadMinifier() { import "Minifier.try"; }
+fn loadMinifier() { import "../optimize/Minifier.try"; }
 loadMinifier();
 fn loadSeo() { import "Seo.try"; }
 loadSeo();
