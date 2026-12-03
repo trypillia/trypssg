@@ -1,0 +1,16 @@
+import "../../src/util/Slug.try";
+use TrypSSG.Util.Slug;
+
+describe("Slug", fn() {
+    it("should normalize ASCII titles into URL slugs", fn() {
+        assertEq(Slug::make("Hello World"), "hello-world");
+        assertEq(Slug::make("  Getting   Started!  "), "getting-started");
+        assertEq(Slug::make("v1.0 Release"), "v1-0-release");
+    });
+
+    it("should transliterate Ukrainian letters and drop apostrophes", fn() {
+        assertEq(Slug::make("Привіт, світ!"), "pryvit-svit");
+        assertEq(Slug::make("Об'єктне дерево"), "obiektne-derevo");
+        assertEq(Slug::make("Київ і Львів"), "kyiv-i-lviv");
+    });
+});
