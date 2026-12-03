@@ -77,13 +77,6 @@ class Markdown {
             || Markdown::listItemOf(line) != nil;
     }
 
-    static fn unescapeHtml(s) {
-        let out = String.replace(s, "&lt;", "<");
-        out = String.replace(out, "&gt;", ">");
-        out = String.replace(out, "&quot;", "\"");
-        return String.replace(out, "&amp;", "&");
-    }
-
     fn uniqueId(base) {
         let id = base == "" ? "section" : base;
         if (!Map.has(this.usedIds, id)) {
@@ -96,11 +89,13 @@ class Markdown {
     }
 
     fn buildHeading(level, raw) {
-        let html = InlineMarkdown::render(raw);
-        let plain = Markdown::unescapeHtml(Regex.replace("<[^>]*>", html, ""));
+        let inlineNodes = InlineMarkdown::parse(raw);
+        let probe = H::el("h" + level, [], inlineNodes);
+        let plain = probe.textContent();
         let id = this.uniqueId(Slug::make(plain));
-        List.push(this.headings, { "level": level, "text": plain, "html": html, "id": id });
-        return H::el("h" + level, [["id", id]], [H::raw(html)]);
+        let heading = H::el("h" + level, [["id", id]], inlineNodes);
+        List.push(this.headings, { "level": level, "text": plain, "html": H::fragment(inlineNodes).render(), "id": id });
+        return heading;
     }
 
     fn buildFence(lines, start) {
@@ -265,27 +260,31 @@ class Markdown {
     fn buildCell(tag, content, aligns, index) {
         let align = index < List.length(aligns) ? aligns[index] : "";
         let attrs = align == "" ? [] : [["style", "text-align:" + align]];
-        return H::el(tag, attrs, [H::raw(InlineMarkdown::render(content))]);
+        return H::el(tag, attrs, InlineMarkdown::parse(content));
     }
 
     fn buildParagraph(lines, start, tight) {
         let n = List.length(lines);
-        let text = [];
+        let children = [];
         let i = start;
+        let lineCount = 0;
+        let prevBreak = false;
         while (i < n && !Markdown::isBlank(lines[i])) {
             if (i > start && (Markdown::isBlockStart(lines[i]) || Markdown::isTableStart(lines, i))) { break; }
             let line = lines[i];
-            if (String.endsWith(line, "  ") && i + 1 < n && !Markdown::isBlank(lines[i + 1])) {
-                line = String.trim(line) + "@@BR@@";
-            } else {
-                line = String.trim(line);
+            let hardBreak = String.endsWith(line, "  ") && i + 1 < n && !Markdown::isBlank(lines[i + 1]);
+            let trimmed = String.trim(line);
+            if (lineCount > 0) {
+                List.push(children, prevBreak ? H::br() : H::text("\n"));
             }
-            List.push(text, line);
+            for (let node in InlineMarkdown::parse(trimmed)) {
+                List.push(children, node);
+            }
+            prevBreak = hardBreak;
+            lineCount = lineCount + 1;
             i = i + 1;
         }
-        let html = InlineMarkdown::render(List.join(text, "\n"));
-        html = String.replace(html, "@@BR@@", "<br>");
-        return [tight ? H::raw(html) : H::p([], [H::raw(html)]), i];
+        return [tight ? H::fragment(children) : H::p([], children), i];
     }
 
     // Converts a list of lines into a list of HTML nodes. `tight` omits <p> wrappers.
