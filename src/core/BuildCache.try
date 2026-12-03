@@ -1,6 +1,6 @@
 namespace TrypSSG.Core;
 
-import "Fs.try";
+import "../util/Fs.try";
 use TrypSSG.Util.Fs;
 
 // Content-addressed page cache for incremental builds.
