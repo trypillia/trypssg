@@ -134,7 +134,8 @@ class Markdown {
     }
 
     // Returns the index of the next non-blank line at or after i (or n).
-    static fn skipBlank(lines, i) {
+    static fn skipBlank(lines, start) {
+        let i = start;
         let n = List.length(lines);
         while (i < n && Markdown::isBlank(lines[i])) { i = i + 1; }
         return i;
