@@ -31,6 +31,7 @@ describe("Build", fn() {
         assertEq(Fs::isFile(tmp + "/dist/sitemap.xml"), true);
         assertEq(Fs::isFile(tmp + "/dist/rss.xml"), true);
         assertEq(Fs::isFile(tmp + "/dist/robots.txt"), true);
+        assertEq(Fs::isFile(tmp + "/dist/.nojekyll"), true);
         assertEq(Fs::isFile(tmp + "/dist/draft/index.html"), false);
         assertEq(Fs::read(tmp + "/dist/site.css"), "body\{color:blue;\}");
         assertEq(Fs::isFile(tmp + "/.trypssg-cache.json"), true);
