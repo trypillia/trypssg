@@ -1,0 +1,129 @@
+namespace TrypSSG.Content;
+
+import "Fs.try";
+import "Shell.try";
+import "Slug.try";
+use TrypSSG.Util.Fs;
+use TrypSSG.Util.Shell;
+use TrypSSG.Util.Slug;
+
+// Abstract source of site entries. Every subclass implements fetch(config)
+// and returns { "entries": list, "error": string|nil }.
+// Each entry is a map with:
+//   "source"  - logical relative path (used for routing and breadcrumbs)
+//   "origin"  - file path or URL for error reporting
+//   "content" - raw text (with optional frontmatter), or nil when meta+body are given
+//   "meta"    - pre-parsed metadata map, or nil
+//   "body"    - markdown body string, or nil
+//   "rawKey"  - deterministic string representing the entry for cache hashing
+abstract class DataSource {
+    abstract fn fetch(config);
+}
+
+// Default source: reads local .md files from config.contentDir.
+class MarkdownFileSource < DataSource {
+    let dirOverride;
+
+    fn init(dirOverride = nil) {
+        this.dirOverride = dirOverride;
+    }
+
+    fn fetch(config) {
+        let dir = this.dirOverride == nil ? config.path(config.contentDir) : config.path(this.dirOverride);
+        if (!Fs::isDir(dir)) {
+            return { "entries": [], "error": "Missing content directory: " + dir };
+        }
+        let entries = [];
+        for (let rel in Fs::listFiles(dir, ".md")) {
+            let file = dir + "/" + rel;
+            let text = Fs::read(file);
+            if (text == nil) {
+                return { "entries": [], "error": "Cannot read " + file };
+            }
+            List.push(entries, {
+                "source": rel,
+                "origin": file,
+                "content": text,
+                "meta": nil,
+                "body": nil,
+                "rawKey": text
+            });
+        }
+        return { "entries": entries, "error": nil };
+    }
+}
+
+// Loads entries from a local JSON file or an HTTP(S) JSON endpoint.
+// Expects either a JSON array of page objects or { "items": [...] } / { "pages": [...] }.
+class JsonDataSource < DataSource {
+    let location;
+    let prefix;
+
+    fn init(location, prefix = "") {
+        this.location = location;
+        this.prefix = prefix;
+    }
+
+    static fn isUrl(loc) {
+        return String.startsWith(loc, "http://") || String.startsWith(loc, "https://");
+    }
+
+    static fn readRaw(config, loc) {
+        if (JsonDataSource::isUrl(loc)) {
+            let res = OS.exec("curl -fsSL " + Shell::quote(loc));
+            if (!res.isOk) { return nil; }
+            return res.value;
+        }
+        return Fs::read(config.path(loc));
+    }
+
+    fn fetch(config) {
+        let raw = JsonDataSource::readRaw(config, this.location);
+        if (raw == nil) {
+            return { "entries": [], "error": "Cannot load JSON data source: " + this.location };
+        }
+        let parsed = Json.parse(raw);
+        let items = nil;
+        if (Map.has(parsed, "items")) {
+            items = parsed["items"];
+        } else if (Map.has(parsed, "pages")) {
+            items = parsed["pages"];
+        } else {
+            items = parsed;
+        }
+
+        let entries = [];
+        let idx = 0;
+        for (let item in items) {
+            idx = idx + 1;
+            let slug = nil;
+            if (Map.has(item, "slug") && item["slug"] != nil && item["slug"] != "") {
+                slug = item["slug"];
+            } else if (Map.has(item, "id") && item["id"] != nil) {
+                slug = "" + item["id"];
+            } else if (Map.has(item, "title") && item["title"] != nil) {
+                slug = Slug::make(item["title"]);
+            } else {
+                slug = "item-" + idx;
+            }
+
+            let source = this.prefix == "" ? (slug + ".md") : (this.prefix + "/" + slug + ".md");
+            let body = "";
+            if (Map.has(item, "body") && item["body"] != nil) {
+                body = item["body"];
+            } else if (Map.has(item, "content") && item["content"] != nil) {
+                body = item["content"];
+            }
+
+            List.push(entries, {
+                "source": source,
+                "origin": this.location + "#" + idx,
+                "content": nil,
+                "meta": item,
+                "body": body,
+                "rawKey": Json.stringify(item)
+            });
+        }
+        return { "entries": entries, "error": nil };
+    }
+}
