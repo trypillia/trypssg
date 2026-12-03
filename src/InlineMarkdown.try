@@ -1,0 +1,196 @@
+namespace TrypSSG.Markdown;
+
+load "Html.try";
+use TrypSSG.Html.Escape;
+
+// Converts inline Markdown (code, emphasis, links, images) to HTML.
+// All plain text is escaped; raw HTML in the source is not passed through.
+class InlineMarkdown {
+    // Characters of a string as a list (UTF-8 aware).
+    static fn chars(text) {
+        let out = [];
+        for (let ch in text) { List.push(out, ch); }
+        return out;
+    }
+
+    // Joins chars[from .. to - 1] back into a string.
+    static fn slice(chars, from, to) {
+        let out = "";
+        let i = from;
+        while (i < to) {
+            out = out + chars[i];
+            i = i + 1;
+        }
+        return out;
+    }
+
+    // Index of the first occurrence of the marker (one or two chars) at or
+    // after `from`, or -1. Backslash-escaped characters and code spans are skipped.
+    static fn findClose(chars, from, marker) {
+        let n = List.length(chars);
+        let len = String.length(marker);
+        let i = from;
+        while (i < n) {
+            let ch = chars[i];
+            if (ch == "\\") { i = i + 2; continue; }
+            if (ch == "`") {
+                let j = InlineMarkdown::findClose(chars, i + 1, "`");
+                if (j > 0) { i = j + 1; continue; }
+            }
+            if (ch == String.substring(marker, 0, 1)) {
+                if (len == 1) { return i; }
+                if (i + 1 < n && chars[i + 1] == String.substring(marker, 1, 1)) { return i; }
+            }
+            i = i + 1;
+        }
+        return -1;
+    }
+
+    static fn isWordChar(ch) {
+        if (ch == nil) { return false; }
+        return Regex.test("^[A-Za-z0-9]$", ch) || String.length(ch) > 1;
+    }
+
+    static fn safeUrl(url) {
+        let lowered = String.toLower(String.trim(url));
+        if (String.startsWith(lowered, "javascript:") || String.startsWith(lowered, "data:")) {
+            return "#";
+        }
+        return url;
+    }
+
+    // Index of the ")" that closes the "(" at `open`, honoring nested pairs.
+    static fn findBalancedClose(chars, open) {
+        let n = List.length(chars);
+        let depth = 0;
+        let i = open;
+        while (i < n) {
+            let ch = chars[i];
+            if (ch == "\\") { i = i + 2; continue; }
+            if (ch == "(") { depth = depth + 1; }
+            if (ch == ")") {
+                depth = depth - 1;
+                if (depth == 0) { return i; }
+            }
+            i = i + 1;
+        }
+        return -1;
+    }
+
+    // Parses "(url "title")" starting at the "(" at index `open`.
+    // Returns [html attributes, index after ")"] or nil.
+    static fn parseDestination(chars, open) {
+        let close = InlineMarkdown::findBalancedClose(chars, open);
+        if (close < 0) { return nil; }
+        let inside = String.trim(InlineMarkdown::slice(chars, open + 1, close));
+        let title = nil;
+        let q = String.indexOf(inside, " \"");
+        if (q > 0 && String.endsWith(inside, "\"")) {
+            title = String.substring(inside, q + 2, String.length(inside) - q - 3);
+            inside = String.trim(String.substring(inside, 0, q));
+        }
+        let attrs = "";
+        if (title != nil) { attrs = " title=\"" + Escape::html(title) + "\""; }
+        return [InlineMarkdown::safeUrl(inside), attrs, close + 1];
+    }
+
+    static fn render(text) {
+        let chars = InlineMarkdown::chars(text);
+        let n = List.length(chars);
+        let out = "";
+        let i = 0;
+
+        while (i < n) {
+            let ch = chars[i];
+            let next = i + 1 < n ? chars[i + 1] : nil;
+            let prev = i > 0 ? chars[i - 1] : nil;
+
+            // Backslash escape of punctuation.
+            if (ch == "\\" && next != nil && Regex.test("^[\\\\`*_\\[\\]()#+\\-.!~<>|]$", next)) {
+                out = out + Escape::html(next);
+                i = i + 2;
+                continue;
+            }
+
+            // Inline code.
+            if (ch == "`") {
+                let j = InlineMarkdown::findClose(chars, i + 1, "`");
+                if (j > i + 1) {
+                    out = out + "<code>" + Escape::html(InlineMarkdown::slice(chars, i + 1, j)) + "</code>";
+                    i = j + 1;
+                    continue;
+                }
+            }
+
+            // Image: ![alt](src "title")
+            if (ch == "!" && next == "[") {
+                let close = InlineMarkdown::findClose(chars, i + 2, "]");
+                if (close > 0 && close + 1 < n && chars[close + 1] == "(") {
+                    let dest = InlineMarkdown::parseDestination(chars, close + 1);
+                    if (dest != nil) {
+                        let alt = InlineMarkdown::slice(chars, i + 2, close);
+                        out = out + "<img src=\"" + Escape::html(dest[0]) + "\" alt=\"" + Escape::html(alt) + "\"" + dest[1] + ">";
+                        i = dest[2];
+                        continue;
+                    }
+                }
+            }
+
+            // Link: [text](url "title")
+            if (ch == "[") {
+                let close = InlineMarkdown::findClose(chars, i + 1, "]");
+                if (close > 0 && close + 1 < n && chars[close + 1] == "(") {
+                    let dest = InlineMarkdown::parseDestination(chars, close + 1);
+                    if (dest != nil) {
+                        let label = InlineMarkdown::render(InlineMarkdown::slice(chars, i + 1, close));
+                        out = out + "<a href=\"" + Escape::html(dest[0]) + "\"" + dest[1] + ">" + label + "</a>";
+                        i = dest[2];
+                        continue;
+                    }
+                }
+            }
+
+            // Autolink: <https://example.com>
+            if (ch == "<") {
+                let close = InlineMarkdown::findClose(chars, i + 1, ">");
+                if (close > 0) {
+                    let target = InlineMarkdown::slice(chars, i + 1, close);
+                    if (Regex.test("^https?://[^\\s]+$", target)) {
+                        out = out + "<a href=\"" + Escape::html(target) + "\">" + Escape::html(target) + "</a>";
+                        i = close + 1;
+                        continue;
+                    }
+                }
+            }
+
+            // Strong (** or __), strikethrough (~~).
+            if ((ch == "*" || ch == "_" || ch == "~") && next == ch) {
+                let marker = ch + ch;
+                let close = InlineMarkdown::findClose(chars, i + 2, marker);
+                if (close > i + 2 && !(ch == "_" && InlineMarkdown::isWordChar(prev))) {
+                    let inner = InlineMarkdown::render(InlineMarkdown::slice(chars, i + 2, close));
+                    let tag = ch == "~" ? "del" : "strong";
+                    out = out + "<" + tag + ">" + inner + "</" + tag + ">";
+                    i = close + 2;
+                    continue;
+                }
+            }
+
+            // Emphasis (* or _). Underscores inside words stay literal.
+            if (ch == "*" || ch == "_") {
+                let close = InlineMarkdown::findClose(chars, i + 1, ch);
+                let after = close > 0 && close + 1 < n ? chars[close + 1] : nil;
+                let intraword = ch == "_" && (InlineMarkdown::isWordChar(prev) || InlineMarkdown::isWordChar(after));
+                if (close > i + 1 && !intraword && chars[i + 1] != " ") {
+                    out = out + "<em>" + InlineMarkdown::render(InlineMarkdown::slice(chars, i + 1, close)) + "</em>";
+                    i = close + 1;
+                    continue;
+                }
+            }
+
+            out = out + Escape::html(ch);
+            i = i + 1;
+        }
+        return out;
+    }
+}
