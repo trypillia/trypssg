@@ -1,6 +1,6 @@
 namespace TrypSSG.Core;
 
-import "Slug.try";
+import "../util/Slug.try";
 use TrypSSG.Util.Slug;
 
 // Maps a content file path to its public URL and output file path.
