@@ -14,6 +14,8 @@
 
 </div>
 
+**TrypSSG** transforms Markdown content, structured frontmatter, and external JSON data sources into fast, deterministic static websites. Built natively in Trypillia, it combines an object-tree HTML component system, extensible content transformers, incremental caching, and a built-in live-reload development server with zero external runtime dependencies.
+
 ## Features
 
 - **Content & Metadata:** Markdown (headings, GFM tables, lists, fenced code blocks, blockquotes, inline formatting) and Frontmatter in **YAML** (`---`), **TOML** (`+++`), and **JSON** (`{ ... }`) formats.
