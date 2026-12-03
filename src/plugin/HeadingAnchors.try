@@ -1,17 +1,41 @@
 namespace TrypSSG.Plugin;
 
 import "Transformer.try";
+import "../html/H.try";
 use TrypSSG.Plugin.Transformer;
+use TrypSSG.Html.H;
 
+// Walks the HTML node tree and prepends a self-link anchor inside every heading with an id.
 class HeadingAnchors implements Transformer {
-    fn transform(page) {
-        let html = page["html"];
-        for (let heading in page["headings"]) {
-            let id = heading["id"];
-            let open = "<h" + heading["level"] + " id=\"" + id + "\">";
-            let anchor = "<a class=\"anchor\" href=\"#" + id + "\" aria-label=\"Link to this section\">#</a> ";
-            html = String.replace(html, open, open + anchor);
+    static fn isHeadingTag(tag) {
+        return tag == "h1" || tag == "h2" || tag == "h3"
+            || tag == "h4" || tag == "h5" || tag == "h6";
+    }
+
+    static fn walk(nodes) {
+        for (let node in nodes) {
+            if (node.nodeType == "element") {
+                if (HeadingAnchors::isHeadingTag(node.tag)) {
+                    let id = node.getAttr("id");
+                    if (id != nil && id != "") {
+                        let anchor = H::a([["class", "anchor"], ["href", "#" + id],
+                            ["aria-label", "Link to this section"]], [H::text("#")]);
+                        let updated = [anchor, H::text(" ")];
+                        for (let child in node.children) { List.push(updated, child); }
+                        node.children = updated;
+                    }
+                } else if (List.length(node.children) > 0) {
+                    HeadingAnchors::walk(node.children);
+                }
+            } else if (node.nodeType == "fragment") {
+                HeadingAnchors::walk(node.children);
+            }
         }
-        page["html"] = html;
+    }
+
+    fn transform(page) {
+        if (!Map.has(page, "nodes") || page["nodes"] == nil) { return; }
+        HeadingAnchors::walk(page["nodes"]);
+        page["html"] = H::fragment(page["nodes"]).render();
     }
 }
