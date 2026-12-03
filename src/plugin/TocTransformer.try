@@ -1,7 +1,7 @@
 namespace TrypSSG.Plugin;
 
 import "Transformer.try";
-import "H.try";
+import "../html/H.try";
 use TrypSSG.Plugin.Transformer;
 use TrypSSG.Html.H;
 
