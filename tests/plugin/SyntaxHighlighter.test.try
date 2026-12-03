@@ -1,12 +1,14 @@
 import "../../src/plugin/SyntaxHighlighter.try";
+import "../../src/html/H.try";
 use TrypSSG.Plugin.SyntaxHighlighter;
+use TrypSSG.Html.H;
 
 describe("SyntaxHighlighter", fn() {
-    it("should highlight Trypillia keywords, types, comments, strings, numbers, and literals", fn() {
-        let page = {
-            "html": "<pre><code class=\"language-try\">// note\nclass App \{\n    let n = 42;\n    let s = &quot;hi&quot;;\n    return true;\n\}</code></pre>"
-        };
+    it("should highlight Trypillia code into span AST nodes", fn() {
+        let code = H::code([["class", "language-try"]], [H::text("// note\nclass App \{\n    let n = 42;\n    let s = \"hi\";\n    return true;\n\}")]);
+        let page = { "nodes": [H::pre([], [code])], "html": "" };
         SyntaxHighlighter().transform(page);
+        assert(List.length(code.children) > 1);
         let h = page["html"];
         assert(String.indexOf(h, "<span class=\"hl-cmt\">// note</span>") >= 0);
         assert(String.indexOf(h, "<span class=\"hl-kw\">class</span>") >= 0);
@@ -17,9 +19,9 @@ describe("SyntaxHighlighter", fn() {
     });
 
     it("should highlight bash comments and leave unsupported languages untouched", fn() {
-        let page = {
-            "html": "<pre><code class=\"language-bash\"># hi\necho ok</code></pre><pre><code class=\"language-unknown\">raw</code></pre>"
-        };
+        let bash = H::pre([], [H::code([["class", "language-bash"]], [H::text("# hi\necho ok")])]);
+        let raw = H::pre([], [H::code([["class", "language-unknown"]], [H::text("raw")])]);
+        let page = { "nodes": [bash, raw], "html": "" };
         SyntaxHighlighter().transform(page);
         assert(String.indexOf(page["html"], "<span class=\"hl-cmt\"># hi</span>") >= 0);
         assert(String.indexOf(page["html"], "<code class=\"language-unknown\">raw</code>") >= 0);
