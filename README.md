@@ -99,41 +99,15 @@ tags = ["trypillia", "guide"]
 
 ```
 trypssg/
-+-- src/
-|   +-- content/                             # Content loading and metadata parsing
-|   |   +-- DataSource.try                   # Abstract DataSource, MarkdownFileSource, and JsonDataSource
-|   |   \-- Frontmatter.try                  # YAML, TOML, and JSON frontmatter parser
-|   +-- core/                                # Core configuration, routing, and caching
-|   |   +-- BuildCache.try                   # SHA-1 content-addressed incremental build cache
-|   |   +-- Config.try                       # Site configuration loader (trypssg.json)
-|   |   \-- Router.try                       # Clean URL and output path routing
-|   +-- html/                                # Declarative HTML object tree
-|   |   +-- H.try                            # Short tag helper constructors (div, nav, ul, ...)
-|   |   \-- Html.try                         # Element, Text, Raw, and HTML escaping
-|   +-- markdown/                            # Markdown conversion pipeline
-|   |   +-- InlineMarkdown.try               # Inline formatting (links, code spans, emphasis)
-|   |   \-- Markdown.try                     # Block-level Markdown parser and heading extractor
-|   +-- optimize/                            # Output optimization
-|   |   \-- Minifier.try                     # HTML and CSS minifier preserving code/pre blocks
-|   +-- plugin/                              # Extensibility and content transformers
-|   |   +-- HeadingAnchors.try               # Adds self-linking anchors to headings
-|   |   +-- Hooks.try                        # Build lifecycle hook registry and Plugin interface
-|   |   +-- SyntaxHighlighter.try            # Built-in syntax highlighter (Trypillia, JS, JSON, Bash)
-|   |   +-- TocTransformer.try               # Table of contents generator
-|   |   \-- Transformer.try                  # Transformer interface and execution chain
-|   +-- site/                                # Site generation, layout, and dev server
-|   |   +-- Build.try                        # Main build pipeline and atomic dist/ publishing
-|   |   +-- Collections.try                  # Tag and category grouping and archive builders
-|   |   +-- DevServer.try                    # Native Trypillia HTTP server with live reload
-|   |   +-- DocLayout.try                    # Default documentation layout and 404 page
-|   |   +-- Initializer.try                  # Project scaffolding (init command)
-|   |   +-- Navigation.try                   # Sidebar flattening, breadcrumbs, and prev/next pager
-|   |   \-- Seo.try                          # sitemap.xml, robots.txt, and rss.xml generators
-|   \-- util/                                # Low-level utilities
-|       +-- Fs.try                           # Filesystem helpers
-|       +-- Shell.try                        # Safe POSIX shell argument quoting
-|       \-- Slug.try                         # URL-safe ASCII slug generator with transliteration
-+-- main.try                                 # CLI entry point (init, build, serve, dev)
-+-- README.md
-\-- tryp.json                                # Trypillia package manifest
++-- main.try            # CLI entry point (init, build, serve, dev)
++-- tryp.json           # Trypillia package manifest
+\-- src/
+    +-- content/        # Frontmatter, DataSource (Markdown, JSON/API)
+    +-- core/           # Config, Router, BuildCache
+    +-- html/           # Html (DOM tree, escaping), H (tag helpers)
+    +-- markdown/       # Block and inline Markdown parsers
+    +-- optimize/       # Minifier (HTML, CSS)
+    +-- plugin/         # Hooks, Transformer, Toc, HeadingAnchors, SyntaxHighlighter
+    +-- site/           # Build, DevServer, DocLayout, Navigation, Collections, Seo, Initializer
+    \-- util/           # Fs, Shell, Slug
 ```
