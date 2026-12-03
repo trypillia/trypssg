@@ -6,13 +6,10 @@ import "DocLayout.try";
 fn loadMarkdown() { import "Markdown.try"; }
 loadMarkdown();
 import "Frontmatter.try";
-fn loadExtensions() {
-    import "Hooks.try";
-    import "HeadingAnchors.try";
-    import "TocTransformer.try";
-    import "Seo.try";
-}
-loadExtensions();
+import "Hooks.try";
+import "HeadingAnchors.try";
+import "TocTransformer.try";
+import "Seo.try";
 use TrypSSG.Plugin.Hooks;
 use TrypSSG.Plugin.TransformerChain;
 use TrypSSG.Plugin.HeadingAnchors;
