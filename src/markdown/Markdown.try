@@ -1,19 +1,19 @@
 namespace TrypSSG.Markdown;
 
-import "../html/Html.try";
+import "../html/H.try";
 import "InlineMarkdown.try";
 import "../util/Slug.try";
-use TrypSSG.Html.Escape;
+use TrypSSG.Html.H;
 use TrypSSG.Markdown.InlineMarkdown;
 use TrypSSG.Util.Slug;
 
-// Block-level Markdown converter.
+// Block-level Markdown parser producing an HTML object tree (Element/Text/Raw).
 //
 // Supported: ATX and setext headings, paragraphs (with hard breaks), fenced
 // code blocks, blockquotes, nested ordered/unordered/task lists, GFM pipe
 // tables, horizontal rules. Inline syntax is delegated to InlineMarkdown.
 //
-// Markdown::convert(source) returns { "html": string, "headings": list }
+// Markdown::convert(source) returns { "nodes": list, "html": string, "headings": list }
 // where every heading is { "level", "text", "html", "id" }.
 class Markdown {
     let headings;
@@ -26,8 +26,8 @@ class Markdown {
 
     static fn convert(source) {
         let md = Markdown();
-        let html = md.renderBlocks(Markdown::splitLines(source), false);
-        return { "html": html, "headings": md.headings };
+        let nodes = md.buildBlocks(Markdown::splitLines(source), false);
+        return { "nodes": nodes, "html": H::fragment(nodes).render(), "headings": md.headings };
     }
 
     static fn splitLines(source) {
@@ -95,15 +95,15 @@ class Markdown {
         return id + "-" + count;
     }
 
-    fn renderHeading(level, raw) {
+    fn buildHeading(level, raw) {
         let html = InlineMarkdown::render(raw);
         let plain = Markdown::unescapeHtml(Regex.replace("<[^>]*>", html, ""));
         let id = this.uniqueId(Slug::make(plain));
         List.push(this.headings, { "level": level, "text": plain, "html": html, "id": id });
-        return "<h" + level + " id=\"" + id + "\">" + html + "</h" + level + ">\n";
+        return H::el("h" + level, [["id", id]], [H::raw(html)]);
     }
 
-    fn renderFence(lines, start) {
+    fn buildFence(lines, start) {
         let fence = Markdown::fenceOf(lines[start]);
         let marker = String.substring(fence[1], 0, 3);
         let lang = fence[2];
@@ -116,13 +116,12 @@ class Markdown {
             List.push(body, lines[i]);
             i = i + 1;
         }
-        let attr = lang == "" ? "" : " class=\"language-" + Escape::html(lang) + "\"";
-        let code = Escape::html(List.join(body, "\n"));
-        let html = "<pre><code" + attr + ">" + code + (List.length(body) > 0 ? "\n" : "") + "</code></pre>\n";
-        return [html, i + 1];
+        let attrs = lang == "" ? [] : [["class", "language-" + lang]];
+        let rawCode = List.join(body, "\n") + (List.length(body) > 0 ? "\n" : "");
+        return [H::pre([], [H::code(attrs, [H::text(rawCode)])]), i + 1];
     }
 
-    fn renderQuote(lines, start) {
+    fn buildQuote(lines, start) {
         let inner = [];
         let i = start;
         let n = List.length(lines);
@@ -130,10 +129,9 @@ class Markdown {
             List.push(inner, Regex.replace("^\\s*>\\s?", lines[i], ""));
             i = i + 1;
         }
-        return ["<blockquote>\n" + this.renderBlocks(inner, false) + "</blockquote>\n", i];
+        return [H::blockquote([], this.buildBlocks(inner, false)), i];
     }
 
-    // Returns the index of the next non-blank line at or after i (or n).
     static fn skipBlank(lines, start) {
         let i = start;
         let n = List.length(lines);
@@ -141,7 +139,7 @@ class Markdown {
         return i;
     }
 
-    fn renderList(lines, start) {
+    fn buildList(lines, start) {
         let first = Markdown::listItemOf(lines[start]);
         let base = String.length(first[1]);
         let ordered = Regex.test("^[0-9]", first[2]);
@@ -184,20 +182,25 @@ class Markdown {
 
         let tag = ordered ? "ol" : "ul";
         let startNo = ordered ? String.toNumber(Regex.match("^[0-9]+", first[2])[0]) : 1;
-        let open = "<" + tag + (ordered && startNo != 1 ? " start=\"" + startNo + "\"" : "") + ">\n";
-        let out = open;
+        let listAttrs = (ordered && startNo != 1) ? [["start", "" + startNo]] : [];
+        let liNodes = [];
         for (let item in items) {
             let itemLines = item["lines"];
-            let task = "";
+            let children = [];
             let head = Regex.match("^\\[( |x|X)\\]\\s+(.*)$", itemLines[0]);
             if (head != nil) {
-                task = "<input type=\"checkbox\" disabled" + (head[1] == " " ? "" : " checked") + "> ";
+                let cbAttrs = [["type", "checkbox"], ["disabled", nil]];
+                if (head[1] != " ") { List.push(cbAttrs, ["checked", nil]); }
+                List.push(children, H::input(cbAttrs));
+                List.push(children, H::text(" "));
                 itemLines[0] = head[2];
             }
-            let body = Regex.replace("\n+$", this.renderBlocks(itemLines, !loose), "");
-            out = out + "<li>" + task + body + "</li>\n";
+            for (let child in this.buildBlocks(itemLines, !loose)) {
+                List.push(children, child);
+            }
+            List.push(liNodes, H::li([], children));
         }
-        return [out + "</" + tag + ">\n", i];
+        return [H::el(tag, listAttrs, liNodes), i];
     }
 
     static fn splitRow(line) {
@@ -220,7 +223,7 @@ class Markdown {
             && Regex.test("^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$", delim);
     }
 
-    fn renderTable(lines, start) {
+    fn buildTable(lines, start) {
         let header = Markdown::splitRow(lines[start]);
         let aligns = [];
         for (let cell in Markdown::splitRow(lines[start + 1])) {
@@ -232,36 +235,40 @@ class Markdown {
             else { List.push(aligns, ""); }
         }
 
-        let out = "<table>\n<thead>\n<tr>\n";
+        let headCells = [];
         let c = 0;
         for (let cell in header) {
-            out = out + this.cell("th", cell, aligns, c);
+            List.push(headCells, this.buildCell("th", cell, aligns, c));
             c = c + 1;
         }
-        out = out + "</tr>\n</thead>\n<tbody>\n";
 
+        let bodyRows = [];
         let i = start + 2;
         let n = List.length(lines);
         while (i < n && !Markdown::isBlank(lines[i]) && String.includes(lines[i], "|")) {
-            out = out + "<tr>\n";
+            let rowCells = [];
             let col = 0;
             for (let cell in Markdown::splitRow(lines[i])) {
-                out = out + this.cell("td", cell, aligns, col);
+                List.push(rowCells, this.buildCell("td", cell, aligns, col));
                 col = col + 1;
             }
-            out = out + "</tr>\n";
+            List.push(bodyRows, H::tr([], rowCells));
             i = i + 1;
         }
-        return [out + "</tbody>\n</table>\n", i];
+        let table = H::table([], [
+            H::thead([], [H::tr([], headCells)]),
+            H::tbody([], bodyRows)
+        ]);
+        return [table, i];
     }
 
-    fn cell(tag, content, aligns, index) {
+    fn buildCell(tag, content, aligns, index) {
         let align = index < List.length(aligns) ? aligns[index] : "";
-        let style = align == "" ? "" : " style=\"text-align:" + align + "\"";
-        return "<" + tag + style + ">" + InlineMarkdown::render(content) + "</" + tag + ">\n";
+        let attrs = align == "" ? [] : [["style", "text-align:" + align]];
+        return H::el(tag, attrs, [H::raw(InlineMarkdown::render(content))]);
     }
 
-    fn renderParagraph(lines, start, tight) {
+    fn buildParagraph(lines, start, tight) {
         let n = List.length(lines);
         let text = [];
         let i = start;
@@ -278,12 +285,12 @@ class Markdown {
         }
         let html = InlineMarkdown::render(List.join(text, "\n"));
         html = String.replace(html, "@@BR@@", "<br>");
-        return [tight ? html + "\n" : "<p>" + html + "</p>\n", i];
+        return [tight ? H::raw(html) : H::p([], [H::raw(html)]), i];
     }
 
-    // Converts a list of lines to HTML. `tight` omits <p> wrappers (tight list items).
-    fn renderBlocks(lines, tight) {
-        let out = "";
+    // Converts a list of lines into a list of HTML nodes. `tight` omits <p> wrappers.
+    fn buildBlocks(lines, tight) {
+        let nodes = [];
         let i = 0;
         let n = List.length(lines);
 
@@ -292,45 +299,45 @@ class Markdown {
             if (Markdown::isBlank(line)) { i = i + 1; continue; }
 
             if (Markdown::fenceOf(line) != nil) {
-                let r = this.renderFence(lines, i);
-                out = out + r[0]; i = r[1]; continue;
+                let r = this.buildFence(lines, i);
+                List.push(nodes, r[0]); i = r[1]; continue;
             }
 
             let heading = Markdown::headingOf(line);
             if (heading != nil) {
-                out = out + this.renderHeading(heading[0], heading[1]);
+                List.push(nodes, this.buildHeading(heading[0], heading[1]));
                 i = i + 1; continue;
             }
 
             if (Markdown::isRule(line)) {
-                out = out + "<hr>\n"; i = i + 1; continue;
+                List.push(nodes, H::hr()); i = i + 1; continue;
             }
 
             if (String.startsWith(String.trim(line), ">")) {
-                let r = this.renderQuote(lines, i);
-                out = out + r[0]; i = r[1]; continue;
+                let r = this.buildQuote(lines, i);
+                List.push(nodes, r[0]); i = r[1]; continue;
             }
 
             if (Markdown::listItemOf(line) != nil) {
-                let r = this.renderList(lines, i);
-                out = out + r[0]; i = r[1]; continue;
+                let r = this.buildList(lines, i);
+                List.push(nodes, r[0]); i = r[1]; continue;
             }
 
             if (Markdown::isTableStart(lines, i)) {
-                let r = this.renderTable(lines, i);
-                out = out + r[0]; i = r[1]; continue;
+                let r = this.buildTable(lines, i);
+                List.push(nodes, r[0]); i = r[1]; continue;
             }
 
             // Setext heading: a single line underlined with === or ---.
             if (i + 1 < n && Regex.test("^\\s*(=+|-+)\\s*$", lines[i + 1]) && !Markdown::isBlank(lines[i + 1])) {
                 let level = String.startsWith(String.trim(lines[i + 1]), "=") ? 1 : 2;
-                out = out + this.renderHeading(level, String.trim(line));
+                List.push(nodes, this.buildHeading(level, String.trim(line)));
                 i = i + 2; continue;
             }
 
-            let r = this.renderParagraph(lines, i, tight);
-            out = out + r[0]; i = r[1];
+            let r = this.buildParagraph(lines, i, tight);
+            List.push(nodes, r[0]); i = r[1];
         }
-        return out;
+        return nodes;
     }
 }
