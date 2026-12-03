@@ -1,0 +1,150 @@
+namespace TrypSSG.Content;
+
+// Splits a source file into its metadata block and body, and parses the
+// metadata. Supported formats:
+//   --- ... ---   YAML subset: "key: value", inline lists, "- item" blocks
+//   +++ ... +++   TOML subset: "key = value", inline lists
+// Scalars: quoted strings, true/false, null, numbers, plain strings.
+//
+// parse() returns a map: { "data": map, "body": string, "bodyLine": number,
+// "error": nil | { "line": number, "message": string } }.
+class Frontmatter {
+    static fn unquote(v) {
+        let n = String.length(v);
+        if (n >= 2) {
+            let first = String.substring(v, 0, 1);
+            let last = String.substring(v, n - 1, 1);
+            if ((first == "\"" && last == "\"") || (first == "'" && last == "'")) {
+                let inner = String.substring(v, 1, n - 2);
+                if (first == "\"") {
+                    inner = String.replace(inner, "\\\"", "\"");
+                    inner = String.replace(inner, "\\n", "\n");
+                }
+                return inner;
+            }
+        }
+        return nil;
+    }
+
+    // Splits the inside of "[a, "b, c", d]" on commas outside of quotes.
+    static fn splitList(inner) {
+        let items = [];
+        let current = "";
+        let quote = "";
+        for (let ch in inner) {
+            if (quote != "") {
+                current = current + ch;
+                if (ch == quote) { quote = ""; }
+            } else if (ch == "\"" || ch == "'") {
+                quote = ch;
+                current = current + ch;
+            } else if (ch == ",") {
+                List.push(items, current);
+                current = "";
+            } else {
+                current = current + ch;
+            }
+        }
+        if (String.trim(current) != "" || List.length(items) > 0) {
+            List.push(items, current);
+        }
+        return items;
+    }
+
+    static fn parseScalar(raw) {
+        let v = String.trim(raw);
+        if (v == "") { return ""; }
+
+        let quoted = Frontmatter::unquote(v);
+        if (quoted != nil) { return quoted; }
+
+        if (String.startsWith(v, "[") && String.endsWith(v, "]")) {
+            let inner = String.substring(v, 1, String.length(v) - 2);
+            let out = [];
+            for (let item in Frontmatter::splitList(inner)) {
+                List.push(out, Frontmatter::parseScalar(item));
+            }
+            return out;
+        }
+
+        if (v == "true") { return true; }
+        if (v == "false") { return false; }
+        if (v == "null" || v == "~") { return nil; }
+
+        // toNumber() accepts prefixes ("2024-01-02" -> 2024), so check the shape first.
+        if (Regex.test("^-?[0-9]+(\\.[0-9]+)?$", v)) {
+            return String.toNumber(v);
+        }
+        return v;
+    }
+
+    // Finds the delimiter ("---" or "+++") if the file starts with one.
+    static fn detectFormat(firstLine) {
+        let t = String.trim(firstLine);
+        if (t == "---") { return "yaml"; }
+        if (t == "+++") { return "toml"; }
+        return nil;
+    }
+
+    static fn fail(line, message) {
+        return { "data": {}, "body": "", "bodyLine": 1, "error": { "line": line, "message": message } };
+    }
+
+    static fn parse(source) {
+        let lines = String.split(source, "\n");
+        let format = Frontmatter::detectFormat(lines[0]);
+        if (format == nil) {
+            return { "data": {}, "body": source, "bodyLine": 1, "error": nil };
+        }
+
+        let delimiter = format == "yaml" ? "---" : "+++";
+        let separator = format == "yaml" ? ":" : "=";
+        let data = {};
+        let currentKey = nil;
+        let closed = false;
+        let i = 1;
+        let total = List.length(lines);
+
+        while (i < total) {
+            let line = lines[i];
+            let trimmed = String.trim(line);
+            let lineNo = i + 1;
+            i = i + 1;
+
+            if (trimmed == delimiter) { closed = true; break; }
+            if (trimmed == "" || String.startsWith(trimmed, "#")) { continue; }
+
+            // YAML block list item belonging to the previous key.
+            if (format == "yaml" && String.startsWith(trimmed, "- ")) {
+                if (currentKey == nil) {
+                    return Frontmatter::fail(lineNo, "List item without a key");
+                }
+                let item = Frontmatter::parseScalar(String.substring(trimmed, 2, String.length(trimmed) - 2));
+                if (data[currentKey] == "" || data[currentKey] == nil) { data[currentKey] = []; }
+                List.push(data[currentKey], item);
+                continue;
+            }
+
+            let at = String.indexOf(trimmed, separator);
+            if (at <= 0) {
+                let hint = format == "yaml" ? "key: value" : "key = value";
+                return Frontmatter::fail(lineNo, "Expected '" + hint + "', got: " + trimmed);
+            }
+            let key = String.trim(String.substring(trimmed, 0, at));
+            let value = String.substring(trimmed, at + 1, String.length(trimmed) - at - 1);
+            data[key] = Frontmatter::parseScalar(value);
+            currentKey = key;
+        }
+
+        if (!closed) {
+            return Frontmatter::fail(1, "Frontmatter block is not closed with " + delimiter);
+        }
+
+        let rest = [];
+        while (i < total) {
+            List.push(rest, lines[i]);
+            i = i + 1;
+        }
+        return { "data": data, "body": List.join(rest, "\n"), "bodyLine": total - List.length(rest) + 1, "error": nil };
+    }
+}
