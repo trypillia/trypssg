@@ -1,0 +1,18 @@
+import "../../src/markdown/InlineMarkdown.try";
+use TrypSSG.Markdown.InlineMarkdown;
+
+describe("InlineMarkdown", fn() {
+    it("should render emphasis, strong, and code spans", fn() {
+        assertEq(InlineMarkdown::render("**bold** and *italic*"), "<strong>bold</strong> and <em>italic</em>");
+        assertEq(InlineMarkdown::render("use `a < b` here"), "use <code>a &lt; b</code> here");
+    });
+
+    it("should render links and images", fn() {
+        assertEq(InlineMarkdown::render("[Docs](https://example.org)"), "<a href=\"https://example.org\">Docs</a>");
+        assertEq(InlineMarkdown::render("![Logo](/logo.png)"), "<img src=\"/logo.png\" alt=\"Logo\">");
+    });
+
+    it("should escape raw HTML in plain text", fn() {
+        assertEq(InlineMarkdown::render("a < b & c > d"), "a &lt; b &amp; c &gt; d");
+    });
+});
