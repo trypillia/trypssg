@@ -1,0 +1,52 @@
+namespace TrypSSG.Core;
+
+load "Slug.try";
+use TrypSSG.Util.Slug;
+
+// Maps a content file path to its public URL and output file path.
+//   docs/classes.md        -> url /docs/classes/   out docs/classes/index.html
+//   docs/index.md          -> url /docs/           out docs/index.html
+//   index.md               -> url /                out index.html
+class Router {
+    // Keeps already URL-safe segments as they are; transliterates the rest.
+    static fn segment(name) {
+        if (Regex.test("^[A-Za-z0-9._-]+$", name)) { return name; }
+        let slug = Slug::make(name);
+        return slug == "" ? "page" : slug;
+    }
+
+    // `rel` is relative to the content dir and ends in .md; `slug` (optional)
+    // replaces the last segment of non-index pages.
+    static fn route(rel, slug) {
+        let noExt = String.endsWith(rel, ".md") ? String.substring(rel, 0, String.length(rel) - 3) : rel;
+        let segments = [];
+        for (let part in String.split(noExt, "/")) {
+            if (part != "") { List.push(segments, part); }
+        }
+
+        let last = List.length(segments) - 1;
+        let isIndex = last >= 0 && segments[last] == "index";
+        if (isIndex) {
+            List.pop(segments);
+        } else if (slug != nil && slug != "" && last >= 0) {
+            segments[last] = slug;
+        }
+
+        let dirs = [];
+        for (let part in segments) { List.push(dirs, Router::segment(part)); }
+
+        if (List.length(dirs) == 0) {
+            return { "url": "/", "outPath": "index.html" };
+        }
+        let path = List.join(dirs, "/");
+        return { "url": "/" + path + "/", "outPath": path + "/index.html" };
+    }
+
+    // Prefixes a root-relative URL with the site's base path, e.g. "/docs"
+    // (the part of baseUrl after the host). Absolute URLs are returned as is.
+    static fn withBase(basePath, url) {
+        if (!String.startsWith(url, "/")) { return url; }
+        if (basePath == "" || basePath == "/") { return url; }
+        return basePath + url;
+    }
+}
