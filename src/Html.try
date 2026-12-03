@@ -1,0 +1,99 @@
+namespace TrypSSG.Html;
+
+// Anything that can turn itself into an HTML string.
+interface Renderable {
+    fn render();
+}
+
+// Escapes the characters that are significant in HTML text and attribute values.
+class Escape {
+    static fn html(value) {
+        let s = "" + value;
+        s = String.replace(s, "&", "&amp;");
+        s = String.replace(s, "<", "&lt;");
+        s = String.replace(s, ">", "&gt;");
+        s = String.replace(s, "\"", "&quot;");
+        return s;
+    }
+}
+
+// Plain text. Always escaped, so content can never break the markup.
+class Text implements Renderable {
+    let content;
+
+    fn init(content) {
+        this.content = content;
+    }
+
+    fn render() {
+        return Escape::html(this.content);
+    }
+}
+
+// Pre-rendered HTML that is emitted as is (e.g. converted Markdown).
+class Raw implements Renderable {
+    let html;
+
+    fn init(html) {
+        this.html = html;
+    }
+
+    fn render() {
+        return this.html;
+    }
+}
+
+// A sequence of nodes without a wrapping tag.
+class Fragment implements Renderable {
+    let children;
+
+    fn init(children) {
+        this.children = children;
+    }
+
+    fn render() {
+        let out = "";
+        for (let child in this.children) {
+            out = out + child.render();
+        }
+        return out;
+    }
+}
+
+// An HTML element. Attributes are a list of [name, value] pairs so the
+// output order is fixed. A nil value renders a boolean attribute.
+class Element implements Renderable {
+    let tag;
+    let attrs;
+    let children;
+    let isVoid;
+
+    fn init(tag, attrs, children, isVoid = false) {
+        this.tag = tag;
+        this.attrs = attrs;
+        this.children = children;
+        this.isVoid = isVoid;
+    }
+
+    fn renderAttrs() {
+        let out = "";
+        for (let pair in this.attrs) {
+            if (pair[1] == nil) {
+                out = out + " " + pair[0];
+            } else {
+                out = out + " " + pair[0] + "=\"" + Escape::html(pair[1]) + "\"";
+            }
+        }
+        return out;
+    }
+
+    fn render() {
+        let open = "<" + this.tag + this.renderAttrs() + ">";
+        if (this.isVoid) { return open; }
+        let out = open;
+        for (let child in this.children) {
+            out = out + child.render();
+        }
+        return out + "</" + this.tag + ">";
+    }
+}
