@@ -232,7 +232,7 @@ class SyntaxHighlighter implements Transformer {
                 List.push(out, String.substring(rest, at, String.length(rest) - at));
                 break;
             }
-            let lang = String.toLowerCase(String.substring(afterMarker, 0, quoteAt));
+            let lang = String.toLower(String.substring(afterMarker, 0, quoteAt));
             let bodyStart = String.substring(afterMarker, quoteAt + 2, String.length(afterMarker) - quoteAt - 2);
             let endAt = String.indexOf(bodyStart, closeTag);
             if (endAt < 0) {
