@@ -1,0 +1,43 @@
+namespace TrypSSG.Util;
+
+// Turns arbitrary text into an ASCII, URL-safe slug. Ukrainian (and common
+// Russian) letters are transliterated, everything else non-alphanumeric
+// becomes a single dash. String.toLower() only handles ASCII, so the table
+// lists both letter cases explicitly.
+class Slug {
+    static fn table() {
+        return {
+            "а": "a", "б": "b", "в": "v", "г": "h", "ґ": "g", "д": "d", "е": "e",
+            "є": "ie", "ж": "zh", "з": "z", "и": "y", "і": "i", "ї": "i", "й": "i",
+            "к": "k", "л": "l", "м": "m", "н": "n", "о": "o", "п": "p", "р": "r",
+            "с": "s", "т": "t", "у": "u", "ф": "f", "х": "kh", "ц": "ts", "ч": "ch",
+            "ш": "sh", "щ": "shch", "ь": "", "ю": "iu", "я": "ia", "ы": "y",
+            "э": "e", "ё": "e", "ъ": "",
+            "А": "a", "Б": "b", "В": "v", "Г": "h", "Ґ": "g", "Д": "d", "Е": "e",
+            "Є": "ie", "Ж": "zh", "З": "z", "И": "y", "І": "i", "Ї": "i", "Й": "i",
+            "К": "k", "Л": "l", "М": "m", "Н": "n", "О": "o", "П": "p", "Р": "r",
+            "С": "s", "Т": "t", "У": "u", "Ф": "f", "Х": "kh", "Ц": "ts", "Ч": "ch",
+            "Ш": "sh", "Щ": "shch", "Ь": "", "Ю": "iu", "Я": "ia", "Ы": "y",
+            "Э": "e", "Ё": "e", "Ъ": ""
+        };
+    }
+
+    static fn make(text) {
+        let table = Slug::table();
+        let out = "";
+        let pendingDash = false;
+        for (let ch in String.toLower(text)) {
+            let piece = ch;
+            if (Map.has(table, ch)) { piece = table[ch]; }
+
+            if (piece != "" && Regex.test("^[a-z0-9]+$", piece)) {
+                if (pendingDash && out != "") { out = out + "-"; }
+                pendingDash = false;
+                out = out + piece;
+            } else if (ch != "'" && ch != "’" && ch != "ʼ" && piece != "") {
+                pendingDash = true;
+            }
+        }
+        return out;
+    }
+}
