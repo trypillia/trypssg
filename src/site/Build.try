@@ -1,6 +1,7 @@
 namespace TrypSSG.Site;
 import "../core/Config.try";
 import "../core/Router.try";
+import "Layouts.try";
 fn loadDocLayout() { import "DocLayout.try"; }
 loadDocLayout();
 import "LayoutRegistry.try";
