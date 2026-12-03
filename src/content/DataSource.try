@@ -1,8 +1,8 @@
 namespace TrypSSG.Content;
 
-import "Fs.try";
-import "Shell.try";
-import "Slug.try";
+import "../util/Fs.try";
+import "../util/Shell.try";
+import "../util/Slug.try";
 use TrypSSG.Util.Fs;
 use TrypSSG.Util.Shell;
 use TrypSSG.Util.Slug;
