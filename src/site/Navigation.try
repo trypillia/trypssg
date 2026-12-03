@@ -1,6 +1,6 @@
 namespace TrypSSG.Site;
 
-import "H.try";
+import "../html/H.try";
 use TrypSSG.Html.H;
 
 class Navigation {
