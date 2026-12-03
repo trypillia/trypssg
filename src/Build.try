@@ -129,6 +129,8 @@ class Build {
         let files = {"404.html": DocLayout::renderNotFound(config, tree), "robots.txt": Seo::robots(config.baseUrl)};
         let sitemap = Seo::sitemap(config.baseUrl, config.basePath(), pages);
         if (sitemap != nil) { files["sitemap.xml"] = sitemap; }
+        let rss = Seo::rss(config, pages);
+        if (rss != nil) { files["rss.xml"] = rss; }
         for (let name in Map.keys(files)) {
             if (Fs::isFile(temp + "/" + name)) { continue; }
             if (!Fs::write(temp + "/" + name, files[name])) { return "Cannot write " + name; }
