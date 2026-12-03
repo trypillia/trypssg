@@ -3,7 +3,7 @@ import "Config.try";
 import "Router.try";
 fn loadDocLayout() { import "DocLayout.try"; }
 loadDocLayout();
-// Compile the Markdown module in its own bytecode chunk (8-bit closure indices).
+// Compile heavy modules in separate bytecode chunks (8-bit closure indices).
 fn loadMarkdown() { import "Markdown.try"; }
 loadMarkdown();
 fn loadFrontmatter() { import "Frontmatter.try"; }
@@ -11,13 +11,25 @@ loadFrontmatter();
 import "Hooks.try";
 import "HeadingAnchors.try";
 import "TocTransformer.try";
+import "SyntaxHighlighter.try";
+import "DataSource.try";
+fn loadBuildCache() { import "BuildCache.try"; }
+loadBuildCache();
+fn loadMinifier() { import "Minifier.try"; }
+loadMinifier();
 fn loadSeo() { import "Seo.try"; }
 loadSeo();
 use TrypSSG.Plugin.Hooks;
 use TrypSSG.Plugin.TransformerChain;
 use TrypSSG.Plugin.HeadingAnchors;
 use TrypSSG.Plugin.TocTransformer;
+use TrypSSG.Plugin.SyntaxHighlighter;
+use TrypSSG.Content.MarkdownFileSource;
+use TrypSSG.Content.JsonDataSource;
+use TrypSSG.Core.BuildCache;
+use TrypSSG.Optimize.Minifier;
 use TrypSSG.Site.Navigation;
+use TrypSSG.Site.Collections;
 use TrypSSG.Site.Seo;
 use TrypSSG.Core.Config;
 use TrypSSG.Core.Router;
@@ -48,59 +60,130 @@ class Build {
         return groups;
     }
 
-    static fn run(config, hooks = nil) {
+    static fn buildSources(config, extraSources) {
+        let sources = [];
+        let hasExtra = List.length(config.dataSources) > 0 || (extraSources != nil && List.length(extraSources) > 0);
+        if (Fs::isDir(config.path(config.contentDir)) || !hasExtra) {
+            List.push(sources, MarkdownFileSource());
+        }
+        for (let spec in config.dataSources) {
+            let kind = Config::pick(spec, "type", "json");
+            if (kind == "json") {
+                let loc = Config::pick(spec, "path", Config::pick(spec, "url", ""));
+                if (loc == "") { return {"sources": [], "error": "JSON data source requires 'path' or 'url'"}; }
+                let prefix = Config::pick(spec, "prefix", "");
+                List.push(sources, JsonDataSource(loc, prefix));
+            } else if (kind == "markdown") {
+                let dir = Config::pick(spec, "dir", nil);
+                List.push(sources, MarkdownFileSource(dir));
+            } else {
+                return {"sources": [], "error": "Unknown data source type: " + kind};
+            }
+        }
+        if (extraSources != nil) {
+            for (let src in extraSources) { List.push(sources, src); }
+        }
+        return {"sources": sources, "error": nil};
+    }
+
+    static fn insertOrdered(pages, page) {
+        List.push(pages, page);
+        let index = List.length(pages) - 1;
+        while (index > 0 && pages[index - 1]["order"] > page["order"]) {
+            pages[index] = pages[index - 1];
+            index = index - 1;
+        }
+        pages[index] = page;
+    }
+
+    static fn run(config, hooks = nil, extraSources = nil) {
         let lifecycle = hooks == nil ? Hooks() : hooks;
         lifecycle.run("onBeforeBuild", {"config": config});
         let chain = TransformerChain();
         for (let name in config.plugins) {
             if (name == "toc") { chain.add(TocTransformer()); }
             else if (name == "heading-anchors") { chain.add(HeadingAnchors()); }
+            else if (name == "highlight") { chain.add(SyntaxHighlighter()); }
             else { return "Unknown plugin: " + name; }
         }
-        let content = config.path(config.contentDir);
+
+        let resolvedSources = Build::buildSources(config, extraSources);
+        if (resolvedSources["error"] != nil) { return resolvedSources["error"]; }
+
         let assets = config.path(config.assetsDir);
         let output = config.path(config.outDir);
-        if (!Fs::isDir(content)) { return "Missing content directory: " + content; }
+        let useCache = config.cache == true && !lifecycle.has("onPageParsed");
+        let cache = nil;
+        if (config.cache == true) {
+            let sig = BuildCache::hashOf(config.basePath() + "|" + List.join(config.plugins, ","));
+            cache = BuildCache::open(config.path(".trypssg-cache.json"), sig);
+        }
+
         let pages = [];
         let routes = {};
-        for (let rel in Fs::listFiles(content, ".md")) {
-            let file = content + "/" + rel;
-            let source = Fs::read(file);
-            if (source == nil) { return "Cannot read " + file; }
-            let parsed = Frontmatter::parse(source);
-            let error = parsed["error"];
-            if (error != nil) { return file + ":" + error["line"] + ": " + error["message"]; }
-            let meta = parsed["data"];
-            if (Config::pick(meta, "draft", false) == true) { continue; }
-            let route = Router::route(rel, Config::pick(meta, "slug", nil));
-            for (let segment in String.split(route["outPath"], "/")) {
-                if (segment == "." || segment == "..") { return file + ": invalid route"; }
+        for (let source in resolvedSources["sources"]) {
+            let loaded = source.fetch(config);
+            if (loaded["error"] != nil) { return loaded["error"]; }
+            for (let entry in loaded["entries"]) {
+                let rel = entry["source"];
+                let origin = entry["origin"];
+                let hash = cache != nil ? BuildCache::hashOf(entry["rawKey"]) : "";
+                let cached = useCache ? cache.lookup(rel, hash) : nil;
+                let page = nil;
+
+                if (cached != nil) {
+                    cache.store(rel, hash, cached["draft"], cached["page"]);
+                    if (cached["draft"] == true) { continue; }
+                    page = cached["page"];
+                    if (Map.has(routes, page["output"])) {
+                        return origin + ": route also used by " + routes[page["output"]];
+                    }
+                    routes[page["output"]] = origin;
+                } else {
+                    let meta = entry["meta"];
+                    let body = entry["body"];
+                    if (meta == nil) {
+                        let parsed = Frontmatter::parse(entry["content"]);
+                        let error = parsed["error"];
+                        if (error != nil) { return origin + ":" + error["line"] + ": " + error["message"]; }
+                        meta = parsed["data"];
+                        body = parsed["body"];
+                    }
+                    if (Config::pick(meta, "draft", false) == true) {
+                        if (cache != nil) { cache.store(rel, hash, true, nil); }
+                        continue;
+                    }
+                    let route = Router::route(rel, Config::pick(meta, "slug", nil));
+                    for (let segment in String.split(route["outPath"], "/")) {
+                        if (segment == "." || segment == "..") { return origin + ": invalid route"; }
+                    }
+                    if (Map.has(routes, route["outPath"])) {
+                        return origin + ": route also used by " + routes[route["outPath"]];
+                    }
+                    routes[route["outPath"]] = origin;
+                    let md = Markdown::convert(body);
+                    let title = rel;
+                    for (let heading in md["headings"]) {
+                        if (heading["level"] == 1) { title = heading["text"]; break; }
+                    }
+                    page = {"source": rel, "group": false, "url": Router::withBase(config.basePath(), route["url"]),
+                        "output": route["outPath"], "title": Config::pick(meta, "title", title),
+                        "order": Config::pick(meta, "order", 0), "html": md["html"], "headings": md["headings"], "meta": meta};
+                    lifecycle.run("onPageParsed", page);
+                    chain.apply(page);
+                    if (cache != nil) { cache.store(rel, hash, false, page); }
+                }
+                Build::insertOrdered(pages, page);
             }
-            if (Map.has(routes, route["outPath"])) { return file + ": route also used by " + routes[route["outPath"]]; }
-            routes[route["outPath"]] = file;
-            let md = Markdown::convert(parsed["body"]);
-            let title = rel;
-            for (let heading in md["headings"]) {
-                if (heading["level"] == 1) { title = heading["text"]; break; }
-            }
-            let page = {"source": rel, "group": false, "url": Router::withBase(config.basePath(), route["url"]),
-                "output": route["outPath"], "title": Config::pick(meta, "title", title),
-                "order": Config::pick(meta, "order", 0), "html": md["html"], "headings": md["headings"], "meta": meta};
-            lifecycle.run("onPageParsed", page);
-            chain.apply(page);
-            List.push(pages, page);
-            let index = List.length(pages) - 1;
-            while (index > 0 && pages[index - 1]["order"] > page["order"]) {
-                pages[index] = pages[index - 1];
-                index = index - 1;
-            }
-            pages[index] = page;
         }
+
         let tree = Build::groups(pages);
+        let tags = Collections::byTag(pages);
+        let categories = Collections::byCategory(pages);
         let stage = OS.exec("mktemp -d -- " + Shell::quote(output + ".stage.XXXXXXXX"));
         if (!stage.isOk) { return "Cannot stage output beside " + output; }
         let temp = String.trim(stage.value);
-        let problem = Build::writeSite(temp, assets, pages, tree, config, lifecycle);
+        let problem = Build::writeSite(temp, assets, pages, tree, tags, config, lifecycle);
         if (problem == nil) {
             let q = Shell::quote(output);
             let t = Shell::quote(temp);
@@ -110,23 +193,50 @@ class Build {
             if (!OS.exec(cmd).isOk) { problem = "Cannot publish to " + output + " (existing directories must be generated by TrypSSG)"; }
         }
         Fs::removeDir(temp);
-        if (problem == nil) { lifecycle.run("onBuildComplete", {"config": config, "pages": pages}); }
+        if (problem == nil) {
+            if (cache != nil) { cache.save(); }
+            lifecycle.run("onBuildComplete", {"config": config, "pages": pages, "tags": tags, "categories": categories});
+        }
         return problem;
     }
 
-    static fn writeSite(temp, assets, pages, tree, config, lifecycle) {
+    static fn maybeMinifyHtml(config, html) {
+        if (config.minify == true) { return Minifier::html(html); }
+        return html;
+    }
+
+    static fn writeSite(temp, assets, pages, tree, tags, config, lifecycle) {
         if (Fs::isDir(assets)) {
             if (!Fs::copyDir(assets, temp)) { return "Cannot copy assets from " + assets; }
             if (Fs::isFile(temp + "/.trypssg-output")) { return "Reserved asset: .trypssg-output"; }
+            if (config.minify == true) {
+                for (let cssRel in Fs::listFiles(temp, ".css")) {
+                    let cssPath = temp + "/" + cssRel;
+                    let rawCss = Fs::read(cssPath);
+                    if (rawCss != nil) { Fs::write(cssPath, Minifier::css(rawCss)); }
+                }
+            }
         }
         let flat = Navigation::flatten(tree);
         for (let page in pages) {
             let path = temp + "/" + page["output"];
             if (Fs::isFile(path)) { return "Asset conflicts with page: " + page["output"]; }
             let rendered = lifecycle.run("onAfterRender", {"page": page, "html": DocLayout::render(config, page, tree, flat)});
-            if (!Fs::write(path, rendered["html"])) { return "Cannot write " + page["output"]; }
+            if (!Fs::write(path, Build::maybeMinifyHtml(config, rendered["html"]))) {
+                return "Cannot write " + page["output"];
+            }
         }
-        let files = {"404.html": DocLayout::renderNotFound(config, tree), "robots.txt": Seo::robots(config.baseUrl)};
+        for (let tag in Map.keys(tags)) {
+            let tagOut = Collections::tagOutput(tag);
+            let tagPath = temp + "/" + tagOut;
+            if (Fs::isFile(tagPath)) { continue; }
+            let tagHtml = Build::maybeMinifyHtml(config, DocLayout::renderTagPage(config, tag, tags[tag], tree));
+            if (!Fs::write(tagPath, tagHtml)) { return "Cannot write " + tagOut; }
+        }
+        let files = {
+            "404.html": Build::maybeMinifyHtml(config, DocLayout::renderNotFound(config, tree)),
+            "robots.txt": Seo::robots(config.baseUrl)
+        };
         let sitemap = Seo::sitemap(config.baseUrl, config.basePath(), pages);
         if (sitemap != nil) { files["sitemap.xml"] = sitemap; }
         let rss = Seo::rss(config, pages);
