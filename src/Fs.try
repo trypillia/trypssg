@@ -1,6 +1,6 @@
 namespace TrypSSG.Util;
 
-load "Shell.try";
+import "Shell.try";
 use TrypSSG.Util.Shell;
 
 // Thin filesystem layer. Trypillia has no directory API, so the
