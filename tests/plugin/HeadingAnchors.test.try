@@ -1,13 +1,19 @@
 import "../../src/plugin/HeadingAnchors.try";
+import "../../src/html/H.try";
 use TrypSSG.Plugin.HeadingAnchors;
+use TrypSSG.Html.H;
 
 describe("HeadingAnchors", fn() {
-    it("should prepend self-links inside heading tags", fn() {
+    it("should prepend anchor element nodes inside heading elements", fn() {
+        let h2 = H::h2([["id", "setup"]], [H::text("Setup")]);
         let page = {
-            "html": "<h2 id=\"setup\">Setup</h2>",
+            "nodes": [h2],
+            "html": h2.render(),
             "headings": [{"level": 2, "id": "setup", "text": "Setup"}]
         };
         HeadingAnchors().transform(page);
+        assertEq(h2.children[0].tag, "a");
+        assertEq(h2.children[0].getAttr("href"), "#setup");
         assert(String.indexOf(page["html"], "<h2 id=\"setup\"><a class=\"anchor\" href=\"#setup\"") >= 0);
     });
 });
