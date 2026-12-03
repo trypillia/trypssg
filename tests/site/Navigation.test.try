@@ -1,0 +1,34 @@
+import "../../src/site/Navigation.try";
+use TrypSSG.Site.Navigation;
+
+describe("Navigation", fn() {
+    it("should flatten nested groups and compute neighbours", fn() {
+        let p1 = {"group": false, "title": "Home", "url": "/", "source": "index.md"};
+        let p2 = {"group": false, "title": "Start", "url": "/guide/start/", "source": "guide/start.md"};
+        let groups = {
+            "/": [p1, {"group": true, "label": "guide", "key": "/guide/"}],
+            "/guide/": [p2]
+        };
+
+        let flat = Navigation::flatten(groups);
+        assertEq(List.length(flat), 2);
+        assertEq(flat[0]["url"], "/");
+        assertEq(flat[1]["url"], "/guide/start/");
+
+        let n1 = Navigation::neighbours(flat, "/");
+        assertEq(n1["prev"], nil);
+        assertEq(n1["next"]["url"], "/guide/start/");
+
+        let n2 = Navigation::neighbours(flat, "/guide/start/");
+        assertEq(n2["prev"]["url"], "/");
+        assertEq(n2["next"], nil);
+
+        let crumbs = Navigation::breadcrumbs("/", "Docs", p2).render();
+        assert(String.indexOf(crumbs, "class=\"breadcrumbs\"") >= 0);
+        assert(String.indexOf(crumbs, "guide") >= 0);
+        assert(String.indexOf(crumbs, "Start") >= 0);
+
+        let pager = Navigation::pager(n2).render();
+        assert(String.indexOf(pager, "rel=\"prev\"") >= 0);
+    });
+});
