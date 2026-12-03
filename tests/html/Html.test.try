@@ -1,0 +1,24 @@
+import "../../src/html/Html.try";
+use TrypSSG.Html.Escape;
+use TrypSSG.Html.Text;
+use TrypSSG.Html.Raw;
+use TrypSSG.Html.Element;
+
+describe("Html", fn() {
+    it("should escape HTML special characters", fn() {
+        assertEq(Escape::html("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
+    });
+
+    it("should render Text and Raw nodes", fn() {
+        assertEq(Text("<b>hi</b>").render(), "&lt;b&gt;hi&lt;/b&gt;");
+        assertEq(Raw("<b>hi</b>").render(), "<b>hi</b>");
+    });
+
+    it("should render Elements with attributes, children, and void tags", fn() {
+        let el = Element("a", [["href", "/docs"], ["title", "A & B"]], [Text("Docs")]);
+        assertEq(el.render(), "<a href=\"/docs\" title=\"A &amp; B\">Docs</a>");
+
+        let br = Element("meta", [["charset", "utf-8"]], [], true);
+        assertEq(br.render(), "<meta charset=\"utf-8\">");
+    });
+});
