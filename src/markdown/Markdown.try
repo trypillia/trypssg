@@ -1,8 +1,8 @@
 namespace TrypSSG.Markdown;
 
-import "Html.try";
+import "../html/Html.try";
 import "InlineMarkdown.try";
-import "Slug.try";
+import "../util/Slug.try";
 use TrypSSG.Html.Escape;
 use TrypSSG.Markdown.InlineMarkdown;
 use TrypSSG.Util.Slug;
