@@ -1,0 +1,88 @@
+namespace TrypSSG.Util;
+
+load "Shell.try";
+use TrypSSG.Util.Shell;
+
+// Thin filesystem layer. Trypillia has no directory API, so the
+// operations that need one are delegated to POSIX tools via OS.exec.
+class Fs {
+    static fn isFile(path) {
+        return OS.exec("test -f " + Shell::quote(path)).isOk;
+    }
+
+    static fn isDir(path) {
+        return OS.exec("test -d " + Shell::quote(path)).isOk;
+    }
+
+    // Returns the file contents, or nil if it cannot be read.
+    static fn read(path) {
+        let opened = File.open(path, "r");
+        if (!opened.isOk) { return nil; }
+        let res = opened.value.read();
+        opened.value.close();
+        if (!res.isOk) { return nil; }
+        return res.value;
+    }
+
+    // Creates the directory and all missing parents.
+    static fn mkdirp(path) {
+        return OS.exec("mkdir -p " + Shell::quote(path)).isOk;
+    }
+
+    // Returns the parent directory of a path ("a/b/c.txt" -> "a/b").
+    static fn dirname(path) {
+        let parts = String.split(path, "/");
+        let n = List.length(parts);
+        if (n <= 1) { return "."; }
+        let out = [];
+        let i = 0;
+        while (i < n - 1) {
+            List.push(out, parts[i]);
+            i = i + 1;
+        }
+        let joined = List.join(out, "/");
+        if (joined == "") { return "/"; }
+        return joined;
+    }
+
+    // Writes the file, creating parent directories first.
+    static fn write(path, data) {
+        if (!Fs::mkdirp(Fs::dirname(path))) { return false; }
+        let opened = File.open(path, "w");
+        if (!opened.isOk) { return false; }
+        opened.value.write(data);
+        opened.value.close();
+        return true;
+    }
+
+    // Lists files under dir (recursively) whose names end with ext
+    // (pass "" for all files). Paths are relative to dir and sorted
+    // bytewise, so the order is identical on every machine.
+    static fn listFiles(dir, ext) {
+        let cmd = "cd " + Shell::quote(dir) + " && find . -type f | LC_ALL=C sort";
+        let res = OS.exec(cmd);
+        let out = [];
+        if (!res.isOk) { return out; }
+        let lines = String.split(res.value, "\n");
+        for (let line in lines) {
+            if (line == "") { continue; }
+            let rel = String.substring(line, 2, String.length(line) - 2);
+            if (ext == "" || String.endsWith(rel, ext)) {
+                List.push(out, rel);
+            }
+        }
+        return out;
+    }
+
+    // Recursively copies the contents of src into dest.
+    static fn copyDir(src, dest) {
+        if (!Fs::isDir(src)) { return false; }
+        if (!Fs::mkdirp(dest)) { return false; }
+        return OS.exec("cp -R " + Shell::quote(src) + "/. " + Shell::quote(dest)).isOk;
+    }
+
+    static fn removeDir(path) {
+        if (path == "" || path == "/" || path == ".") { return false; }
+        return OS.exec("rm -rf " + Shell::quote(path)).isOk;
+    }
+}
