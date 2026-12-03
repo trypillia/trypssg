@@ -1,0 +1,32 @@
+namespace TrypSSG.Site;
+load "H.try";
+use TrypSSG.Html.H;
+
+class DocLayout {
+    // Group ordered pages by their parent URL to build nested navigation.
+    static fn navigation(groups, directory, current) {
+        let items = [];
+        for (let entry in groups[directory]) {
+            if (entry["group"]) {
+                List.push(items, H::li([], [H::text(entry["label"]), DocLayout::navigation(groups, entry["key"], current)]));
+            } else {
+                let attrs = [["href", entry["url"]]];
+                if (entry["url"] == current) { List.push(attrs, ["aria-current", "page"]); }
+                List.push(items, H::li([], [H::a(attrs, [H::text(entry["title"])])]));
+            }
+        }
+        return H::ul([], items);
+    }
+
+    static fn render(config, page, groups) {
+        let head = H::head([], [
+            H::meta([["charset", "utf-8"]]),
+            H::meta([["name", "viewport"], ["content", "width=device-width, initial-scale=1"]]),
+            H::title([], [H::text(page["title"] + " | " + config.title)])
+        ]);
+        let sidebar = H::nav([["aria-label", "Documentation"]], [DocLayout::navigation(groups, "/", page["url"])]);
+        let body = H::body([], [H::header([], [H::text(config.title)]), sidebar,
+            H::main([], [H::article([], [H::raw(page["html"])])])]);
+        return "<!doctype html>\n" + H::html([["lang", config.lang]], [head, body]).render() + "\n";
+    }
+}
