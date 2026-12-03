@@ -1,0 +1,25 @@
+import "../../src/markdown/Markdown.try";
+use TrypSSG.Markdown.Markdown;
+
+describe("Markdown", fn() {
+    it("should render headings with unique slug IDs", fn() {
+        let res = Markdown::convert("# Intro\n\n## Setup\n\n## Setup");
+        assertEq(List.length(res["headings"]), 3);
+        assertEq(res["headings"][0]["id"], "intro");
+        assertEq(res["headings"][1]["id"], "setup");
+        assertEq(res["headings"][2]["id"], "setup-2");
+        assert(String.indexOf(res["html"], "<h1 id=\"intro\">Intro</h1>") >= 0);
+    });
+
+    it("should render fenced code blocks, lists, blockquotes, rules, and tables", fn() {
+        let md = "Paragraph.\n\n---\n\n> Quote\n\n- one\n- two\n\n```try\nlet x = 1;\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |";
+        let res = Markdown::convert(md);
+        let html = res["html"];
+        assert(String.indexOf(html, "<p>Paragraph.</p>") >= 0);
+        assert(String.indexOf(html, "<hr>") >= 0);
+        assert(String.indexOf(html, "<blockquote>") >= 0);
+        assert(String.indexOf(html, "<ul>") >= 0);
+        assert(String.indexOf(html, "<pre><code class=\"language-try\">let x = 1;</code></pre>") >= 0);
+        assert(String.indexOf(html, "<table>") >= 0);
+    });
+});
