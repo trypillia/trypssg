@@ -1,0 +1,28 @@
+import "../../src/core/Config.try";
+import "../../src/site/DocLayout.try";
+use TrypSSG.Core.Config;
+use TrypSSG.Site.DocLayout;
+
+describe("DocLayout", fn() {
+    it("should render documentation page, tag page, and 404 page", fn() {
+        let cfg = Config({"title": "Docs", "lang": "uk", "stylesheets": ["/app.css"], "baseUrl": "https://x.org/d"}, ".");
+        let page = {
+            "source": "index.md", "group": false, "url": "/d/", "title": "Home",
+            "html": "<h1>Home</h1>", "toc": "<nav class=\"toc\"></nav>", "meta": {"tags": ["news"]}
+        };
+        let groups = {"/": [page]};
+
+        let html = DocLayout::render(cfg, page, groups, [page]);
+        assert(String.indexOf(html, "<!doctype html>") >= 0);
+        assert(String.indexOf(html, "lang=\"uk\"") >= 0);
+        assert(String.indexOf(html, "href=\"/d/app.css\"") >= 0);
+        assert(String.indexOf(html, "class=\"toc\"") >= 0);
+        assert(String.indexOf(html, "href=\"/d/tags/news/\"") >= 0);
+
+        let tagHtml = DocLayout::renderTagPage(cfg, "news", [page], groups);
+        assert(String.indexOf(tagHtml, "Tag: news") >= 0);
+
+        let notFound = DocLayout::renderNotFound(cfg, groups);
+        assert(String.indexOf(notFound, "Page not found") >= 0);
+    });
+});
