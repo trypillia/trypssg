@@ -1,6 +1,6 @@
 import "../../src/core/Config.try";
 import "../../src/site/LayoutRegistry.try";
-import "../../src/site/Build.try";
+(fn() { import "../../src/site/Build.try"; })();
 import "../../src/util/Fs.try";
 use TrypSSG.Core.Config;
 use TrypSSG.Site.LayoutRegistry;
