@@ -1,9 +1,9 @@
 namespace TrypSSG.Site;
 
-import "Config.try";
+import "../core/Config.try";
 import "Build.try";
-import "Fs.try";
-import "Shell.try";
+import "../util/Fs.try";
+import "../util/Shell.try";
 use TrypSSG.Core.Config;
 use TrypSSG.Site.Build;
 use TrypSSG.Util.Fs;
