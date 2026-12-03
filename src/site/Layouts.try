@@ -2,10 +2,8 @@ namespace TrypSSG.Site;
 
 import "../html/H.try";
 import "../html/Component.try";
-(fn() {
-    import "Navigation.try";
-    import "Collections.try";
-})();
+import "Navigation.try";
+import "Collections.try";
 import "../core/Router.try";
 use TrypSSG.Html.H;
 use TrypSSG.Html.Component;
