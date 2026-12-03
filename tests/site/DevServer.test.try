@@ -1,0 +1,47 @@
+import "../../src/site/DevServer.try";
+import "../../src/util/Fs.try";
+use TrypSSG.Site.DevServer;
+use TrypSSG.Util.Fs;
+
+describe("DevServer", fn() {
+    it("should detect MIME types, status text, queries, and path traversal", fn() {
+        assertEq(DevServer::mimeType("index.html"), "text/html; charset=utf-8");
+        assertEq(DevServer::mimeType("app.css"), "text/css; charset=utf-8");
+        assertEq(DevServer::mimeType("bin.dat"), "application/octet-stream");
+        assertEq(DevServer::statusText(200), "OK");
+        assertEq(DevServer::statusText(404), "Not Found");
+        assertEq(DevServer::stripQuery("/guide/?v=1"), "/guide/");
+        assertEq(DevServer::hasTraversal("/../secret"), true);
+        assertEq(DevServer::hasTraversal("/.trypssg-output"), true);
+        assertEq(DevServer::hasTraversal("/guide/start/"), false);
+    });
+
+    it("should inject live-reload script before closing body tag", fn() {
+        let html = "<html><body><h1>Hi</h1></body></html>";
+        let out = DevServer::injectReload(html, 3);
+        assert(String.indexOf(out, "/__trypssg/revision") >= 0);
+        assert(String.indexOf(out, "'3'") >= 0);
+        assert(String.indexOf(out, "</script></body>") >= 0);
+    });
+
+    it("should rebuild and bump revision on content changes via refresh()", fn() {
+        let tmp = String.trim(OS.exec("mktemp -d").value);
+        Fs::write(tmp + "/content/index.md", "# First");
+
+        let dev = DevServer(tmp, 0);
+        dev.refresh();
+        assertEq(dev.ready, true);
+        assertEq(dev.revision, 1);
+
+        // No change -> revision stays the same.
+        dev.refresh();
+        assertEq(dev.revision, 1);
+
+        // Edit page -> revision bumps.
+        Fs::write(tmp + "/content/index.md", "# Second Version");
+        dev.refresh();
+        assertEq(dev.revision, 2);
+
+        Fs::removeDir(tmp);
+    });
+});
