@@ -1,0 +1,335 @@
+namespace TrypSSG.Markdown;
+
+load "Html.try";
+load "InlineMarkdown.try";
+load "Slug.try";
+use TrypSSG.Html.Escape;
+use TrypSSG.Markdown.InlineMarkdown;
+use TrypSSG.Util.Slug;
+
+// Block-level Markdown converter.
+//
+// Supported: ATX and setext headings, paragraphs (with hard breaks), fenced
+// code blocks, blockquotes, nested ordered/unordered/task lists, GFM pipe
+// tables, horizontal rules. Inline syntax is delegated to InlineMarkdown.
+//
+// Markdown::convert(source) returns { "html": string, "headings": list }
+// where every heading is { "level", "text", "html", "id" }.
+class Markdown {
+    let headings;
+    let usedIds;
+
+    fn init() {
+        this.headings = [];
+        this.usedIds = {};
+    }
+
+    static fn convert(source) {
+        let md = Markdown();
+        let html = md.renderBlocks(Markdown::splitLines(source), false);
+        return { "html": html, "headings": md.headings };
+    }
+
+    static fn splitLines(source) {
+        let text = String.replace(source, "\r\n", "\n");
+        text = String.replace(text, "\t", "    ");
+        return String.split(text, "\n");
+    }
+
+    static fn indentOf(line) {
+        let n = 0;
+        for (let ch in line) {
+            if (ch != " ") { break; }
+            n = n + 1;
+        }
+        return n;
+    }
+
+    static fn isBlank(line) {
+        return String.trim(line) == "";
+    }
+
+    static fn isRule(line) {
+        let t = String.replace(String.trim(line), " ", "");
+        return String.length(t) >= 3 && Regex.test("^(-+|\\*+|_+)$", t);
+    }
+
+    static fn fenceOf(line) {
+        return Regex.match("^\\s*(```+|~~~+)\\s*([^\\s`]*)", line);
+    }
+
+    static fn headingOf(line) {
+        let m = Regex.match("^\\s*(#+)\\s+(.*)$", line);
+        if (m == nil || String.length(m[1]) > 6) { return nil; }
+        return [String.length(m[1]), Regex.replace("\\s+#+\\s*$", m[2], "")];
+    }
+
+    static fn listItemOf(line) {
+        if (Markdown::isRule(line)) { return nil; }
+        return Regex.match("^(\\s*)([-*+]|[0-9]+[.)])\\s+(.*)$", line);
+    }
+
+    static fn isBlockStart(line) {
+        return Markdown::fenceOf(line) != nil
+            || Markdown::headingOf(line) != nil
+            || Markdown::isRule(line)
+            || String.startsWith(String.trim(line), ">")
+            || Markdown::listItemOf(line) != nil;
+    }
+
+    static fn unescapeHtml(s) {
+        let out = String.replace(s, "&lt;", "<");
+        out = String.replace(out, "&gt;", ">");
+        out = String.replace(out, "&quot;", "\"");
+        return String.replace(out, "&amp;", "&");
+    }
+
+    fn uniqueId(base) {
+        let id = base == "" ? "section" : base;
+        if (!Map.has(this.usedIds, id)) {
+            this.usedIds[id] = 1;
+            return id;
+        }
+        let count = this.usedIds[id] + 1;
+        this.usedIds[id] = count;
+        return id + "-" + count;
+    }
+
+    fn renderHeading(level, raw) {
+        let html = InlineMarkdown::render(raw);
+        let plain = Markdown::unescapeHtml(Regex.replace("<[^>]*>", html, ""));
+        let id = this.uniqueId(Slug::make(plain));
+        List.push(this.headings, { "level": level, "text": plain, "html": html, "id": id });
+        return "<h" + level + " id=\"" + id + "\">" + html + "</h" + level + ">\n";
+    }
+
+    fn renderFence(lines, start) {
+        let fence = Markdown::fenceOf(lines[start]);
+        let marker = String.substring(fence[1], 0, 3);
+        let lang = fence[2];
+        let body = [];
+        let i = start + 1;
+        let n = List.length(lines);
+        while (i < n) {
+            let t = String.trim(lines[i]);
+            if (String.startsWith(t, marker) && Regex.test("^(```+|~~~+)$", t)) { break; }
+            List.push(body, lines[i]);
+            i = i + 1;
+        }
+        let attr = lang == "" ? "" : " class=\"language-" + Escape::html(lang) + "\"";
+        let code = Escape::html(List.join(body, "\n"));
+        let html = "<pre><code" + attr + ">" + code + (List.length(body) > 0 ? "\n" : "") + "</code></pre>\n";
+        return [html, i + 1];
+    }
+
+    fn renderQuote(lines, start) {
+        let inner = [];
+        let i = start;
+        let n = List.length(lines);
+        while (i < n && String.startsWith(String.trim(lines[i]), ">")) {
+            List.push(inner, Regex.replace("^\\s*>\\s?", lines[i], ""));
+            i = i + 1;
+        }
+        return ["<blockquote>\n" + this.renderBlocks(inner, false) + "</blockquote>\n", i];
+    }
+
+    // Returns the index of the next non-blank line at or after i (or n).
+    static fn skipBlank(lines, i) {
+        let n = List.length(lines);
+        while (i < n && Markdown::isBlank(lines[i])) { i = i + 1; }
+        return i;
+    }
+
+    fn renderList(lines, start) {
+        let first = Markdown::listItemOf(lines[start]);
+        let base = String.length(first[1]);
+        let ordered = Regex.test("^[0-9]", first[2]);
+        let n = List.length(lines);
+        let items = [];
+        let loose = false;
+        let i = start;
+
+        while (i < n) {
+            let line = lines[i];
+            let m = Markdown::listItemOf(line);
+            if (m != nil && String.length(m[1]) == base && Regex.test("^[0-9]", m[2]) == ordered) {
+                let contentIndent = base + String.length(m[2]) + 1;
+                let item = { "lines": [m[3]], "indent": contentIndent, "marker": m[2] };
+                List.push(items, item);
+                i = i + 1;
+                continue;
+            }
+            if (Markdown::isBlank(line)) {
+                let next = Markdown::skipBlank(lines, i);
+                if (next >= n) { i = next; break; }
+                let nm = Markdown::listItemOf(lines[next]);
+                let continues = Markdown::indentOf(lines[next]) > base
+                    || (nm != nil && String.length(nm[1]) == base && Regex.test("^[0-9]", nm[2]) == ordered);
+                if (!continues) { break; }
+                loose = true;
+                let current = items[List.length(items) - 1];
+                while (i < next) { List.push(current["lines"], ""); i = i + 1; }
+                continue;
+            }
+            if (Markdown::indentOf(line) > base) {
+                let current = items[List.length(items) - 1];
+                let cut = Markdown::indentOf(line) < current["indent"] ? Markdown::indentOf(line) : current["indent"];
+                List.push(current["lines"], String.substring(line, cut, String.length(line) - cut));
+                i = i + 1;
+                continue;
+            }
+            break;
+        }
+
+        let tag = ordered ? "ol" : "ul";
+        let startNo = ordered ? String.toNumber(Regex.match("^[0-9]+", first[2])[0]) : 1;
+        let open = "<" + tag + (ordered && startNo != 1 ? " start=\"" + startNo + "\"" : "") + ">\n";
+        let out = open;
+        for (let item in items) {
+            let itemLines = item["lines"];
+            let task = "";
+            let head = Regex.match("^\\[( |x|X)\\]\\s+(.*)$", itemLines[0]);
+            if (head != nil) {
+                task = "<input type=\"checkbox\" disabled" + (head[1] == " " ? "" : " checked") + "> ";
+                itemLines[0] = head[2];
+            }
+            let body = Regex.replace("\n+$", this.renderBlocks(itemLines, !loose), "");
+            out = out + "<li>" + task + body + "</li>\n";
+        }
+        return [out + "</" + tag + ">\n", i];
+    }
+
+    static fn splitRow(line) {
+        let t = String.trim(line);
+        if (String.startsWith(t, "|")) { t = String.substring(t, 1, String.length(t) - 1); }
+        if (String.endsWith(t, "|") && !String.endsWith(t, "\\|")) { t = String.substring(t, 0, String.length(t) - 1); }
+        t = String.replace(t, "\\|", "@@PIPE@@");
+        let cells = [];
+        for (let cell in String.split(t, "|")) {
+            List.push(cells, String.trim(String.replace(cell, "@@PIPE@@", "|")));
+        }
+        return cells;
+    }
+
+    static fn isTableStart(lines, i) {
+        if (i + 1 >= List.length(lines)) { return false; }
+        if (!String.includes(lines[i], "|")) { return false; }
+        let delim = lines[i + 1];
+        return String.includes(delim, "-")
+            && Regex.test("^\\s*\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$", delim);
+    }
+
+    fn renderTable(lines, start) {
+        let header = Markdown::splitRow(lines[start]);
+        let aligns = [];
+        for (let cell in Markdown::splitRow(lines[start + 1])) {
+            let left = String.startsWith(cell, ":");
+            let right = String.endsWith(cell, ":");
+            if (left && right) { List.push(aligns, "center"); }
+            else if (right) { List.push(aligns, "right"); }
+            else if (left) { List.push(aligns, "left"); }
+            else { List.push(aligns, ""); }
+        }
+
+        let out = "<table>\n<thead>\n<tr>\n";
+        let c = 0;
+        for (let cell in header) {
+            out = out + this.cell("th", cell, aligns, c);
+            c = c + 1;
+        }
+        out = out + "</tr>\n</thead>\n<tbody>\n";
+
+        let i = start + 2;
+        let n = List.length(lines);
+        while (i < n && !Markdown::isBlank(lines[i]) && String.includes(lines[i], "|")) {
+            out = out + "<tr>\n";
+            let col = 0;
+            for (let cell in Markdown::splitRow(lines[i])) {
+                out = out + this.cell("td", cell, aligns, col);
+                col = col + 1;
+            }
+            out = out + "</tr>\n";
+            i = i + 1;
+        }
+        return [out + "</tbody>\n</table>\n", i];
+    }
+
+    fn cell(tag, content, aligns, index) {
+        let align = index < List.length(aligns) ? aligns[index] : "";
+        let style = align == "" ? "" : " style=\"text-align:" + align + "\"";
+        return "<" + tag + style + ">" + InlineMarkdown::render(content) + "</" + tag + ">\n";
+    }
+
+    fn renderParagraph(lines, start, tight) {
+        let n = List.length(lines);
+        let text = [];
+        let i = start;
+        while (i < n && !Markdown::isBlank(lines[i])) {
+            if (i > start && (Markdown::isBlockStart(lines[i]) || Markdown::isTableStart(lines, i))) { break; }
+            let line = lines[i];
+            if (String.endsWith(line, "  ") && i + 1 < n && !Markdown::isBlank(lines[i + 1])) {
+                line = String.trim(line) + "@@BR@@";
+            } else {
+                line = String.trim(line);
+            }
+            List.push(text, line);
+            i = i + 1;
+        }
+        let html = InlineMarkdown::render(List.join(text, "\n"));
+        html = String.replace(html, "@@BR@@", "<br>");
+        return [tight ? html + "\n" : "<p>" + html + "</p>\n", i];
+    }
+
+    // Converts a list of lines to HTML. `tight` omits <p> wrappers (tight list items).
+    fn renderBlocks(lines, tight) {
+        let out = "";
+        let i = 0;
+        let n = List.length(lines);
+
+        while (i < n) {
+            let line = lines[i];
+            if (Markdown::isBlank(line)) { i = i + 1; continue; }
+
+            if (Markdown::fenceOf(line) != nil) {
+                let r = this.renderFence(lines, i);
+                out = out + r[0]; i = r[1]; continue;
+            }
+
+            let heading = Markdown::headingOf(line);
+            if (heading != nil) {
+                out = out + this.renderHeading(heading[0], heading[1]);
+                i = i + 1; continue;
+            }
+
+            if (Markdown::isRule(line)) {
+                out = out + "<hr>\n"; i = i + 1; continue;
+            }
+
+            if (String.startsWith(String.trim(line), ">")) {
+                let r = this.renderQuote(lines, i);
+                out = out + r[0]; i = r[1]; continue;
+            }
+
+            if (Markdown::listItemOf(line) != nil) {
+                let r = this.renderList(lines, i);
+                out = out + r[0]; i = r[1]; continue;
+            }
+
+            if (Markdown::isTableStart(lines, i)) {
+                let r = this.renderTable(lines, i);
+                out = out + r[0]; i = r[1]; continue;
+            }
+
+            // Setext heading: a single line underlined with === or ---.
+            if (i + 1 < n && Regex.test("^\\s*(=+|-+)\\s*$", lines[i + 1]) && !Markdown::isBlank(lines[i + 1])) {
+                let level = String.startsWith(String.trim(lines[i + 1]), "=") ? 1 : 2;
+                out = out + this.renderHeading(level, String.trim(line));
+                i = i + 2; continue;
+            }
+
+            let r = this.renderParagraph(lines, i, tight);
+            out = out + r[0]; i = r[1];
+        }
+        return out;
+    }
+}
