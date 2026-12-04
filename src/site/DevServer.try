@@ -18,8 +18,10 @@ class DevServer {
     let outputDir;
     let basePath;
     let ready;
+    let registry;
+    let onBuilt;
 
-    fn init(root, port = 8000) {
+    fn init(root, port = 8000, registry = nil, onBuilt = nil) {
         this.root = root;
         this.port = port;
         this.seen = "";
@@ -27,6 +29,8 @@ class DevServer {
         this.outputDir = "";
         this.basePath = "";
         this.ready = false;
+        this.registry = registry;
+        this.onBuilt = onBuilt;
     }
 
     static fn mimeType(path) {
@@ -85,10 +89,14 @@ class DevServer {
         if (current == this.seen && this.ready) { return; }
         this.seen = current;
 
-        let err = Build::run(config);
+        let err = Build::run(config, nil, nil, this.registry);
         if (err != nil) {
             print("Build error: " + err);
             return;
+        }
+        if (this.onBuilt != nil) {
+            let cb = this.onBuilt;
+            cb(config);
         }
         this.outputDir = config.path(config.outDir);
         this.basePath = config.basePath();
